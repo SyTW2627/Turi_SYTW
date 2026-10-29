@@ -1,0 +1,38 @@
+import mongoose, { Schema, Document } from 'mongoose';
+
+export interface IUser extends Document {
+  username: string;
+  email: string;
+  passwordHash: string;
+  xp: number;
+  level: number;
+  coins: number;
+  consecutiveDays: number;
+  visitedMunicipalities: string[];
+  unlockedBadges: mongoose.Types.ObjectId[];
+}
+
+const UserSchema: Schema = new Schema({
+  username: { type: String, required: true, unique: true },
+  email: { type: String, required: true, unique: true },
+  passwordHash: { type: String, required: true },
+  xp: { type: Number, default: 0 },
+  level: { type: Number, default: 1 },
+  coins: { type: Number, default: 0 },
+  consecutiveDays: { type: Number, default: 0 },
+  visitedMunicipalities: { 
+    type: [String],
+    validate: [
+      (val: string[]) => val.length <= 31, 
+      'No se pueden registrar más de 31 municipios'
+    ]
+  },
+  unlockedBadges: [{ 
+    type: Schema.Types.ObjectId, 
+    ref: 'Badge'
+  }]
+}, { 
+  timestamps: true 
+});
+
+export default mongoose.model<IUser>('User', UserSchema);
