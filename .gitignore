@@ -1,3 +1,5 @@
 DEV.md
 node_modules/
 dist/
+build/
+.env
