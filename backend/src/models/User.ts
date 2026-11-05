@@ -10,6 +10,9 @@ export interface IUser extends Document {
   consecutiveDays: number;
   visitedMunicipalities: string[];
   unlockedBadges: mongoose.Types.ObjectId[];
+  avatarUrl?: string;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 const UserSchema: Schema = new Schema({
@@ -30,7 +33,8 @@ const UserSchema: Schema = new Schema({
   unlockedBadges: [{ 
     type: Schema.Types.ObjectId, 
     ref: 'Badge'
-  }]
+  }],
+  avatarUrl: { type: String }
 }, { 
   timestamps: true 
 });

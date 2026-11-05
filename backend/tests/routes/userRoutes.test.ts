@@ -1,0 +1,68 @@
+import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
+import request from 'supertest';
+import express from 'express';
+import mongoose from 'mongoose';
+import { MongoMemoryServer } from 'mongodb-memory-server';
+import userRoutes from '../../src/routes/userRoutes.js';
+import User from '../../src/models/User.js';
+import '../../src/models/Badge.js';
+
+const app = express();
+app.use(express.json());
+app.use('/api/users', userRoutes);
+
+let mongoServer: MongoMemoryServer;
+
+beforeAll(async () => {
+  mongoServer = await MongoMemoryServer.create();
+  await mongoose.connect(mongoServer.getUri());
+});
+
+afterEach(async () => {
+  await mongoose.connection.dropDatabase();
+});
+
+afterAll(async () => {
+  await mongoose.disconnect();
+  await mongoServer.stop();
+});
+
+describe('GET /api/users/:id - Perfil de Usuario', () => {
+
+  it('Debe devolver el perfil completo con cálculos y sin contraseña', async () => {
+    await User.create({
+      username: 'JugadorTop',
+      email: 'top@test.com',
+      passwordHash: 'hash1',
+      xp: 2000
+    });
+
+    const mainUser = await User.create({
+      username: 'CanariaMid',
+      email: 'canaria@test.com',
+      passwordHash: 'secreto_super_oculto',
+      xp: 1450,
+      level: 7,
+      consecutiveDays: 9,
+      visitedMunicipalities: ['La Laguna', 'La Orotava', 'Garachico', 'Buenavista']
+    });
+
+    const response = await request(app).get(`/api/users/${mainUser._id}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.passwordHash).toBeUndefined();
+
+    expect(response.body.username).toBe('CanariaMid');
+    expect(response.body.islandRanking).toBe(2);
+    expect(response.body.rankName).toBe('Chicharrero Pro');
+    expect(response.body.nextLevelXp).toBe(2000);
+  });
+
+  it('Debe devolver 404 si el usuario no existe', async () => {
+    const fakeId = new mongoose.Types.ObjectId();
+    const response = await request(app).get(`/api/users/${fakeId}`);
+
+    expect(response.status).toBe(404);
+    expect(response.body.message).toBe('Usuario no encontrado');
+  });
+});
