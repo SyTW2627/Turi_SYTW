@@ -13,6 +13,7 @@ export interface IUser extends Document {
   avatarUrl?: string;
   createdAt: Date;
   updatedAt: Date;
+  role: 'tourist' | 'admin' | 'business';
 }
 
 const UserSchema: Schema = new Schema({
@@ -34,7 +35,12 @@ const UserSchema: Schema = new Schema({
     type: Schema.Types.ObjectId, 
     ref: 'Badge'
   }],
-  avatarUrl: { type: String }
+  avatarUrl: { type: String },
+  role: {
+    type: String,
+    enum: ['tourist', 'admin', 'business'],
+    default: 'tourist'
+  }
 }, { 
   timestamps: true 
 });
