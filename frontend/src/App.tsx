@@ -1,10 +1,28 @@
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { ProfileScreen } from './pages/Profile/ProfileScreen';
+import MapView from './components/mapView';
 
 function App() {
   return (
-    <div className="App">
-      <ProfileScreen />
-    </div>
+<BrowserRouter>
+      {/* Contenedor principal de la App */}
+      <div className="w-full min-h-screen bg-gray-100 flex flex-col">
+        
+        {/* Renderizado dinámico de pantallas */}
+        <main className="flex-grow relative z-0">
+          <Routes>
+            <Route path="/" element={<MapView />} />
+            <Route path="/perfil" element={<ProfileScreen />} />
+            {/* Aquí añadiremos /comunidad, /tienda, etc. */}
+          </Routes>
+        </main>
+
+        {/* 
+          Aquí irá tu componente <BottomNav /> 
+          fijado en la parte inferior (fixed bottom-0)
+        */}
+      </div>
+    </BrowserRouter>
   );
 }
 
