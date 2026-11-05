@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import missionsRoutes from './routes/missionsRoutes.js'; // 1. Importas el router
+import storeRoutes from './routes/storeRoutes.js'; // Rutas de la tienda
 
 const app = express();
 
@@ -12,5 +13,6 @@ app.get('/prueba', (req, res) => {
 });
 
 app.use('/api/missions', missionsRoutes);
+app.use('/api/store', storeRoutes);
 
 export default app;
