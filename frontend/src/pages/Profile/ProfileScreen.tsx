@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { IUserProfile } from '../../types/user';
 import { fetchUserProfile } from '../../services/userService';
 
-const TEST_USER_ID = '6aebc267470345747e4c7109';
+const TEST_USER_ID = '6aec6f1005a56816d210cc92';
 
 // Lista estática de los 31 municipios de Tenerife
 const TENERIFE_MUNICIPALITIES = [
