@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import User from '../models/User.js';
+import '../models/Badge.js';
 
 export const getUserProfile = async (req: Request, res: Response): Promise<void> => {
   try {
