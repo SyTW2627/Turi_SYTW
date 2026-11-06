@@ -1,7 +1,7 @@
 import type { IUserProfile } from '../types/user';
 
 export const fetchUserProfile = async (userId: string): Promise<IUserProfile> => {
-  const response = await fetch(`http://localhost:3000/api/users/${userId}`, {
+  const response = await fetch(`/api/users/${userId}`, {
     method: 'GET',
     headers: {
       'Content-Type': 'application/json',
