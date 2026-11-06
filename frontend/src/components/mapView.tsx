@@ -4,6 +4,7 @@ import axios from 'axios';
 import { useEffect, useState } from 'react';
 import type { LatLngBoundsExpression } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { useNavigate } from 'react-router-dom'; //
 
 // Esto es necesario para que los iconos de Leaflet se muestren correctamente en React
 import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
@@ -35,6 +36,8 @@ interface Mission {
 }
 
 export default function MapView() {
+
+  const navigate = useNavigate();
   // Coordenadas centrales de Tenerife [Latitud, Longitud]
   const tenerifeCoords: [number, number] = [28.29156, -16.62913];
   const [missions, setMissions] = useState<Mission[]>([]);
@@ -48,7 +51,7 @@ export default function MapView() {
   useEffect(() => {
     const fetchMissions = async () => {
       try {
-        const response = await axios.get('http://localhost:3000/api/missions');
+        const response = await axios.get('/api/missions');
         setMissions(response.data);
       } catch (error) {
         console.error("Error cargando misiones:", error);
@@ -109,7 +112,9 @@ export default function MapView() {
                     </span>
                   </div>
                   
-                  <button className="mt-3 w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-2 px-4 rounded-xl text-sm transition-colors">
+                  <button 
+                    onClick={() => navigate(`/mision/${mission._id}`)}
+                    className="mt-3 w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-2 px-4 rounded-xl text-sm transition-colors">
                     Ver Misión
                   </button>
                 </div>
