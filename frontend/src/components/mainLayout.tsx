@@ -1,12 +1,12 @@
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { Map, Wallet, MessageSquare, ShoppingBag, User } from 'lucide-react';
+import { Map, MessageSquare, ShoppingBag, User, List } from 'lucide-react';
 
 export default function MainLayout() {
   const location = useLocation();
 
   const navItems = [
     { path: '/', label: 'Mapa', icon: Map },
-    { path: '/monedero', label: 'Monedero', icon: Wallet },
+    { path: '/misiones', label: 'Misiones', icon: List },
     { path: '/comunidad', label: 'Comunidad', icon: MessageSquare },
     { path: '/tienda', label: 'Tienda', icon: ShoppingBag },
     { path: '/perfil', label: 'Perfil', icon: User },
