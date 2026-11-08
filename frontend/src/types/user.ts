@@ -9,6 +9,8 @@ export interface IUserProfile {
   _id: string;
   username: string;
   avatarUrl?: string;
+  email: string;
+  role: 'tourist' | 'admin' | 'business';
   level: number;
   xp: number;
   nextLevelXp: number;
