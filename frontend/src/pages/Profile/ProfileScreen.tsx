@@ -117,7 +117,7 @@ export const ProfileScreen = () => {
           </div>
 
           {/* Información principal */}
-          <div className="flex-1 min-w-0">
+          <div className="flex-1 min-w-0 pr-12">
             <div className="flex justify-between items-center gap-2 mb-1 mt-1">
               {isEditing ? (
                 <input 
