@@ -1,29 +1,33 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import MainLayout from './components/mainLayout';
+import LoginScreen from './pages/auth/LoginScreen';
+import RegisterScreen from './pages/auth/RegisterScreen';
 import { ProfileScreen } from './pages/Profile/ProfileScreen';
 import MapView from './components/mapView';
 import MissionCamera from './components/missionCamera';
 
 function App() {
   return (
-<BrowserRouter>
-      {/* Contenedor principal de la App */}
-      <div className="w-full min-h-screen bg-gray-100 flex flex-col">
-        
-        {/* Renderizado dinámico de pantallas */}
-        <main className="flex-grow relative z-0">
-          <Routes>
-            <Route path="/" element={<MapView />} />
-            <Route path="/perfil" element={<ProfileScreen />} />
-            <Route path="/mision/:id" element={<MissionCamera />} />
-            {/* Aquí añadiremos /comunidad, /tienda, etc. */}
-          </Routes>
-        </main>
+    <BrowserRouter>
+      <Routes>
+        {/* Rutas Públicas / Autenticación (No llevan la barra inferior) */}
+        <Route path="/login" element={<LoginScreen />} />
+        <Route path="/registro" element={<RegisterScreen />} />
 
-        {/* 
-          Aquí irá tu componente <BottomNav /> 
-          fijado en la parte inferior (fixed bottom-0)
-        */}
-      </div>
+        {/* Rutas Privadas / Principales (Envueltas en MainLayout para tener BottomNav) */}
+        <Route element={<MainLayout />}>
+          <Route path="/" element={<MapView />} />
+          <Route path="/perfil" element={<ProfileScreen />} />
+          <Route path="/mision/:id" element={<MissionCamera />} />
+          
+          {/* Aquí añadiremos las futuras pantallas */}
+          {/* <Route path="/comunidad" element={<ComunidadScreen />} /> */}
+          {/* <Route path="/tienda" element={<TiendaScreen />} /> */}
+        </Route>
+
+        {/* Ruta comodín: Si el usuario escribe una URL que no existe, lo mandamos al mapa */}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
     </BrowserRouter>
   );
 }
