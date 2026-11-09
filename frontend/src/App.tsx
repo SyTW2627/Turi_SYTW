@@ -7,6 +7,7 @@ import { TiendaScreen } from './pages/Store/StoreScreen';
 import MapView from './components/mapView';
 import MissionCamera from './components/missionCamera';
 import { MonederoScreen } from './pages/Store/MonederoScreen';
+import { MissionsScreen } from './pages/Missions/MissionScreen';
 
 function App() {
   return (
@@ -24,6 +25,7 @@ function App() {
           
           {/* Aquí añadiremos las futuras pantallas */}
           {/* <Route path="/comunidad" element={<ComunidadScreen />} /> */}
+          <Route path="/misiones" element={<MissionsScreen />} />
           <Route path="/tienda" element={<TiendaScreen />} />
           <Route path="/monedero" element={<MonederoScreen />} />
         </Route>

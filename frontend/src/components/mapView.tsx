@@ -1,10 +1,10 @@
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import L from 'leaflet';
 import axios from 'axios';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import type { LatLngBoundsExpression } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { useNavigate } from 'react-router-dom'; //
+import { useNavigate, useLocation } from 'react-router-dom';
 
 // Esto es necesario para que los iconos de Leaflet se muestren correctamente en React
 import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
@@ -28,7 +28,7 @@ interface Mission {
   validationRadiusMeters: number;
   xpReward: number;
   coinReward: number;
-  sponsorId?: string; // Opcional, ya que no todas las misiones están patrocinadas
+  sponsorId?: string; 
   location: {
     type: string;
     coordinates: number[]; // GeoJSON: [Longitud, Latitud]
@@ -36,18 +36,22 @@ interface Mission {
 }
 
 export default function MapView() {
-
   const navigate = useNavigate();
-  // Coordenadas centrales de Tenerife [Latitud, Longitud]
+  const location = useLocation(); // <-- Para leer el state de la navegación
+  
+  // Guardamos las referencias de cada marcador de Leaflet para poder abrirlos por código
+  const markerRefs = useRef<{ [key: string]: L.Marker | null }>({});
+
   const tenerifeCoords: [number, number] = [28.29156, -16.62913];
   const [missions, setMissions] = useState<Mission[]>([]);
   const [loading, setLoading] = useState(true);
 
   const tenerifeBounds: LatLngBoundsExpression = [
-    [27.9500, -17.0000], // Esquina inferior izquierda [Lat, Lng]
-    [28.6500, -16.1000]  // Esquina superior derecha [Lat, Lng]
+    [27.9500, -17.0000], 
+    [28.6500, -16.1000]  
   ];
 
+  // 1. Cargar las misiones desde tu backend
   useEffect(() => {
     const fetchMissions = async () => {
       try {
@@ -63,6 +67,22 @@ export default function MapView() {
     fetchMissions();
   }, []);
 
+  useEffect(() => {
+    // Si ya cargaron las misiones y tenemos un openMissionId en el state
+    if (!loading && missions.length > 0 && location.state?.openMissionId) {
+      const missionId = location.state.openMissionId;
+      const targetMarker = markerRefs.current[missionId];
+
+      if (targetMarker) {
+        // Leaflet automáticamente moverá la cámara si el pin está fuera de la pantalla.
+        targetMarker.openPopup();
+        
+        // Limpiamos el estado de la URL para que no se vuelva a abrir solo si recargas o vuelves
+        window.history.replaceState({}, document.title);
+      }
+    }
+  }, [location.state, missions, loading]);
+
   if (loading) {
     return (
       <div className="h-full w-full flex items-center justify-center bg-gray-100">
@@ -71,33 +91,31 @@ export default function MapView() {
     );
   }
 
-
   return (
     <div className="h-screen w-full relative z-0">
-      {/* Mapa de Tenerife */}
       <MapContainer 
         center={tenerifeCoords} 
         zoom={10}
-        minZoom={10.5} // Impide alejar el zoom más allá de la vista de la isla
-        maxZoom={18} // Permite acercarse hasta ver las calles
-        maxBounds={tenerifeBounds} // Bloquea el desplazamiento del usuario dentro de la caja
-        maxBoundsViscosity={1.0} // Evita el efecto de "goma elástica" al chocar con el borde
+        minZoom={10.5} 
+        maxZoom={18} 
+        maxBounds={tenerifeBounds} 
+        maxBoundsViscosity={1.0} 
         className="h-full w-full"
       >
-        { /* Capa de OpenStreetMap */}
         <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+          attribution='© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
 
-        {/* Un marcador de prueba para una Misión */}
-
         {missions.map((mission) => {
-          // Extraemos de GeoJSON [Longitud, Latitud] a Leaflet [Latitud, Longitud]
           const [lng, lat] = mission.location.coordinates;
 
           return (
-            <Marker key={mission._id} position={[lat, lng]}>
+            <Marker 
+              key={mission._id} 
+              position={[lat, lng]}
+              ref={(ref) => { markerRefs.current[mission._id] = ref; }}
+            >
               <Popup>
                 <div className="text-center p-1 min-w-[150px]">
                   <h3 className="font-bold text-lg text-gray-800">{mission.title}</h3>
