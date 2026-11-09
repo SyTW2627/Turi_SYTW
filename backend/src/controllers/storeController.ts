@@ -1,5 +1,6 @@
 import type { Response } from 'express';
-import type { v4 as uuidv4 } from 'uuid';
+import * as uuid from 'uuid';
+const uuidv4 = uuid.v4;
 import User from '../models/User.js';
 import Reward from '../models/Reward.js';
 import Coupon from '../models/Coupon.js';
@@ -70,7 +71,14 @@ export const getMyCoupons = async (req: AuthRequest, res: Response): Promise<Res
 
     // Buscar cupones del usuario en la colección 'Coupon'
     const coupons = await Coupon.find({ userId })
-      .populate('rewardId', 'title description costInCoins businessId')
+      .populate({
+        path: 'rewardId',
+        select: 'title description costInCoins businessId',
+        populate: {
+          path: 'businessId',
+          select: 'name city'
+        }
+      })
       .sort({ acquiredAt: -1 });
 
     return res.status(200).json({ success: true, data: coupons });

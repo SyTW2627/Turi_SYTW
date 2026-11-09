@@ -3,8 +3,10 @@ import MainLayout from './components/mainLayout';
 import LoginScreen from './pages/auth/LoginScreen';
 import RegisterScreen from './pages/auth/RegisterScreen';
 import { ProfileScreen } from './pages/Profile/ProfileScreen';
+import { TiendaScreen } from './pages/Store/StoreScreen';
 import MapView from './components/mapView';
 import MissionCamera from './components/missionCamera';
+import { MonederoScreen } from './pages/Store/MonederoScreen';
 
 function App() {
   return (
@@ -22,7 +24,8 @@ function App() {
           
           {/* Aquí añadiremos las futuras pantallas */}
           {/* <Route path="/comunidad" element={<ComunidadScreen />} /> */}
-          {/* <Route path="/tienda" element={<TiendaScreen />} /> */}
+          <Route path="/tienda" element={<TiendaScreen />} />
+          <Route path="/monedero" element={<MonederoScreen />} />
         </Route>
 
         {/* Ruta comodín: Si el usuario escribe una URL que no existe, lo mandamos al mapa */}

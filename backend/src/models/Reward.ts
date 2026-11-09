@@ -7,6 +7,7 @@ export interface IReward extends Document {
   costInCoins: number;
   stock: number;
   isActive: boolean;
+  category: 'Gastronomía' | 'Ocio' | 'Merchandising';
 }
 
 const RewardSchema: Schema = new Schema({
@@ -15,7 +16,12 @@ const RewardSchema: Schema = new Schema({
   description: { type: String, required: true },
   costInCoins: { type: Number, required: true },
   stock: { type: Number, required: true },
-  isActive: { type: Boolean, default: true }
+  isActive: { type: Boolean, default: true },
+  category: { 
+    type: String, 
+    required: true,
+    enum: ['Gastronomía', 'Ocio', 'Merchandising'] 
+  }
 }, { timestamps: true });
 
 export default mongoose.model<IReward>('Reward', RewardSchema);
