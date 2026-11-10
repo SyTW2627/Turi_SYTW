@@ -1,4 +1,7 @@
 import type { Request, Response, NextFunction } from 'express';
+import jwt from 'jsonwebtoken';
+
+const JWT_SECRET = process.env.JWT_SECRET || 'default_secret_key';
 
 export interface AuthRequest extends Request {
   user?: {
@@ -7,18 +10,21 @@ export interface AuthRequest extends Request {
   };
 }
 
-// Lo hice así de momento hasta que tengamos implementado JWT. Esto es solo para pruebas.
-export const mockAuthenticate = (req: AuthRequest, res: Response, next: NextFunction): void => {
-  const role = req.headers['x-test-role'] as string;
-  const id = req.headers['x-test-id'] as string;
+export const authenticate = (req: AuthRequest, res: Response, next: NextFunction): void => {
+  const token = req.cookies.token;
 
-  if (!role || !id) {
-    res.status(401).json({ message: 'No autenticado. Faltan cabeceras X-Test-Role y X-Test-Id.' });
+  if (!token) {
+    res.status(401).json({ message: 'Acceso denegado. Token no proporcionado.' });
     return;
   }
 
-  req.user = { id, role };
-  next();
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET) as { id: string; role: string };
+    req.user = { id: decoded.id, role: decoded.role };
+    next();
+  } catch (error) {
+    res.status(403).json({ message: 'Token inválido o expirado.' });
+  }
 };
 
 export const checkRole = (allowedRoles: string[]) => {
