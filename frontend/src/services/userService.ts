@@ -3,12 +3,7 @@ import type { IUserProfile } from '../types/user';
 export const fetchUserProfile = async (userId: string): Promise<IUserProfile> => {
   const response = await fetch(`/api/users/${userId}`, {
     method: 'GET',
-    headers: {
-      'Content-Type': 'application/json',
-      // Añadí las cabeceras para simular la autenticación y el rol del usuario. Esto es solo para pruebas.
-      'X-Test-Id': userId,
-      'X-Test-Role': 'turista' 
-    }
+    credentials: 'include', // Asegura que las cookies se envíen con la solicitud
   });
 
   if (!response.ok) {
