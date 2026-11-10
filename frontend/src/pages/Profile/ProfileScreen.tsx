@@ -3,8 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { LogOut, Edit2, Save, Camera, Lock, X } from 'lucide-react';
 import type { IUserProfile } from '../../types/user';
 import { fetchUserProfile } from '../../services/userService';
-
-const TEST_USER_ID = '6aeda5285f903791dc0f4ace';
+import axios from 'axios';
 
 // Lista estática de los 31 municipios de Tenerife
 const TENERIFE_MUNICIPALITIES = [
@@ -37,7 +36,11 @@ export const ProfileScreen = () => {
     const loadProfile = async () => {
       try {
         setLoading(true);
-        const data = await fetchUserProfile(TEST_USER_ID);
+        const currentUser = localStorage.getItem('userId');
+        if (!currentUser) {
+          throw new Error('Usuario no autenticado');
+        }
+        const data = await fetchUserProfile(currentUser);
         setProfile(data);
         setEditForm({ username: data.username, email: data.email || '' });
       } catch (err) {
@@ -50,10 +53,20 @@ export const ProfileScreen = () => {
     loadProfile();
   }, []);
 
-  const handleLogout = () => {
-    // Aquí se borrará el token de autenticación y se redirigirá al login
-    console.log('Cerrando sesión...');
-    navigate('/login');
+  const handleLogout = async () => {
+
+    try {
+      await axios.post('/api/auth/logout');
+    } catch (error) {
+      console.error('Error al cerrar sesión en el backend:', error);
+    } finally {
+      localStorage.removeItem('isAuthenticated');
+      localStorage.removeItem('userId');
+      localStorage.removeItem('userRole');
+  
+      console.log('Cerrando sesión...');
+      navigate('/login');
+    }
   };
 
   const handleSave = async () => {

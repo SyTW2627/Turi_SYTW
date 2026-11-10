@@ -1,14 +1,26 @@
+import axios from 'axios';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const navigate = useNavigate();
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    console.log('Login attempt', { email, password });
-    // Llamada al backend para autenticar al usuario cuando esté implementado.
+    try {
+      const response = await axios.post('/api/auth/login', { email, password }, {withCredentials: true});
+      
+      // Guardar información inofensive para la UI en el localStorage
+      localStorage.setItem('isAuthenticated', 'true');
+      localStorage.setItem('userId', response.data.user.id || response.data.user._id);
+      localStorage.setItem('userRole', response.data.user.role);
+
+      navigate('/');
+    } catch (error) {
+        alert('Error al iniciar sesión. Por favor, verifica tus credenciales.');
+    }
   };
 
   return (
