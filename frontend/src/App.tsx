@@ -8,6 +8,10 @@ import MapView from './components/mapView';
 import MissionCamera from './components/missionCamera';
 import { MonederoScreen } from './pages/Store/MonederoScreen';
 import { MissionsScreen } from './pages/Missions/MissionScreen';
+import { ScanCoupon } from './pages/Business/ScanCoupon';
+import { ManageRewards } from './pages/Business/ManageRewards';
+import { BusinessDashboard } from './pages/Business/BusinessDashboard';
+
 import axios from 'axios';
 
 axios.defaults.withCredentials = true;
@@ -25,15 +29,20 @@ function App() {
         <Route path="/login" element={<LoginScreen />} />
         <Route path="/registro" element={<RegisterScreen />} />
 
-        {/* Rutas Privadas / Principales (Envueltas en MainLayout para tener BottomNav) */}
+        {/* Rutas del Panel de Comercio / Administración */}
+        <Route element={<PrivateRoute />}>
+          <Route path="/comercio" element={<BusinessDashboard />} />
+          <Route path="/comercio/validar" element={<ScanCoupon />} />
+          <Route path="/comercio/recompensas" element={<ManageRewards />} />
+        </Route>
+
+        {/* Rutas Privadas / Principales del Jugador (Envueltas en MainLayout para tener BottomNav) */}
         <Route element={<PrivateRoute />}>
           <Route element={<MainLayout />}>
             <Route path="/" element={<MapView />} />
             <Route path="/perfil" element={<ProfileScreen />} />
             <Route path="/mision/:id" element={<MissionCamera />} />
             
-            {/* Aquí añadiremos las futuras pantallas */}
-            {/* <Route path="/comunidad" element={<ComunidadScreen />} /> */}
             <Route path="/misiones" element={<MissionsScreen />} />
             <Route path="/tienda" element={<TiendaScreen />} />
             <Route path="/monedero" element={<MonederoScreen />} />
