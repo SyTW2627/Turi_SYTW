@@ -1,0 +1,103 @@
+import type { Response } from 'express';
+import type { AuthRequest } from '../middlewares/authMiddleware.js';
+import Reward from '../models/Reward.js';
+import Coupon from '../models/Coupon.js';
+
+// 1. Crear una nueva recompensa (Tienda)
+export const createReward = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const { title, description, costInCoins, stock, businessId } = req.body;
+
+    if (!title || !costInCoins || stock === undefined) {
+      res.status(400).json({ success: false, message: 'Faltan campos obligatorios' });
+      return;
+    }
+
+    const newReward = await Reward.create({
+      businessId: businessId || req.user?.id, // ID del negocio o del admin
+      title,
+      description,
+      costInCoins,
+      stock,
+      isActive: true
+    });
+
+    res.status(201).json({
+      success: true,
+      message: 'Recompensa creada con éxito',
+      data: newReward
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Error al crear la recompensa', error });
+  }
+};
+
+// 2. Obtener todas las recompensas (vista de admin)
+export const getAllRewardsAdmin = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const rewards = await Reward.find().sort({ createdAt: -1 });
+    res.status(200).json({ success: true, data: rewards });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Error al obtener recompensas', error });
+  }
+};
+
+// 3. Editar una recompensa existente
+export const updateReward = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const updatedReward = await Reward.findByIdAndUpdate(id, req.body, { new: true });
+
+    if (!updatedReward) {
+      res.status(404).json({ success: false, message: 'Recompensa no encontrada' });
+      return;
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'Recompensa actualizada correctamente',
+      data: updatedReward
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Error al actualizar la recompensa', error });
+  }
+};
+
+// 4. Validar y canjear un cupón escaneado (Cambiar estado de 'Activo' a 'Reclamado')
+export const validateCoupon = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const { qrCode } = req.body;
+
+    if (!qrCode) {
+      res.status(400).json({ success: false, message: 'Se requiere el código QR del cupón' });
+      return;
+    }
+
+    const coupon = await Coupon.findOne({ qrCode }).populate('rewardId');
+
+    if (!coupon) {
+      res.status(404).json({ success: false, message: 'Cupón no válido o inexistente' });
+      return;
+    }
+
+    if (coupon.status !== 'Activo') {
+      res.status(400).json({ 
+        success: false, 
+        message: `El cupón ya no es válido. Estado actual: ${coupon.status}` 
+      });
+      return;
+    }
+
+    // Marcar como usado/reclamado
+    coupon.status = 'Reclamado';
+    await coupon.save();
+
+    res.status(200).json({
+      success: true,
+      message: '¡Cupón validado y canjeado con éxito en el establecimiento!',
+      data: coupon
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Error al validar el cupón', error });
+  }
+};
