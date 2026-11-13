@@ -1,6 +1,10 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { updateCoins } from '../../store/slices/authSlice.js';
+import { useDispatch, useSelector } from 'react-redux';
+import type { RootState } from '../../store';
 import { ShoppingBag, X, AlertCircle, Ticket, ChevronRight } from 'lucide-react';
+import axios from 'axios';
 
 interface IReward {
   _id: string;
@@ -12,65 +16,39 @@ interface IReward {
   businessId: {
     _id: string;
     name: string;
-    city: string;
+    municipality: string;
   };
   category: 'Gastronomía' | 'Ocio' | 'Merchandising';
 }
 
-const MOCK_REWARDS: IReward[] = [
-  {
-    _id: '1',
-    title: 'Menú 2x1 en Guachinche El Cubano',
-    description: 'Disfruta de la mejor comida tradicional canaria para dos personas.',
-    costInCoins: 250,
-    category: 'Gastronomía',
-    stock: 15,
-    isActive: true,
-    businessId: {
-      _id: 'biz1',
-      name: 'Guachinche El Cubano',
-      city: 'La Orotava'
-    }
-  },
-  {
-    _id: '2',
-    title: 'Entrada Loro Parque (-20%)',
-    description: 'Descuento exclusivo en tu entrada general presentando este cupón.',
-    costInCoins: 500,
-    category: 'Ocio',
-    stock: 50,
-    isActive: true,
-    businessId: {
-      _id: 'biz2',
-      name: 'Loro Parque',
-      city: 'Puerto de la Cruz'
-    }
-  },
-  {
-    _id: '3',
-    title: 'Camiseta Oficial Turi',
-    description: 'Reclama tu camiseta exclusiva de conquistador insular.',
-    costInCoins: 850,
-    category: 'Merchandising',
-    stock: 10,
-    isActive: true,
-    businessId: {
-      _id: 'biz3',
-      name: 'Oficina de Turismo',
-      city: 'Santa Cruz'
-    }
-  }
-];
-
 export const TiendaScreen = () => {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
+  const userCoins = useSelector((state: RootState) => state.auth.coins);
   
-  const [rewards, setRewards] = useState<IReward[]>(MOCK_REWARDS);
-  const [userCoins, setUserCoins] = useState(850);
+  const [rewards, setRewards] = useState<IReward[]>([]);
+  const [loading, setLoading] = useState(true);
   
   const [selectedReward, setSelectedReward] = useState<IReward | null>(null);
   const [isPurchasing, setIsPurchasing] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    const fetchCatalog = async () => {
+      try {
+        setLoading(true);
+        const response = await axios.post('/api/store/rewards');
+        setRewards(response.data.data);
+
+      } catch (error) {
+        console.error('Error fetching rewards or user data:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchCatalog();
+  }, []);
 
   const getCategoryTheme = (category: string) => {
     switch (category) {
@@ -89,26 +67,32 @@ export const TiendaScreen = () => {
     setErrorMsg(null);
     
     try {
-      await new Promise(resolve => setTimeout(resolve, 800));
+      const response = await axios.post(
+        '/api/store/redeem',
+        { rewardId: selectedReward._id },
+        { withCredentials: true }
+      );
       
-      if (userCoins < selectedReward.costInCoins) {
-        throw new Error('Saldo insuficiente');
-      }
+      dispatch(updateCoins(response.data.data.newBalance));
 
-      setUserCoins(prev => prev - selectedReward.costInCoins);
       setRewards(prevRewards => 
         prevRewards.map(r => r._id === selectedReward._id ? { ...r, stock: r.stock - 1 } : r)
+        .filter(r => r.stock > 0)
       );
       
       setSelectedReward(null);
       alert('¡Compra exitosa! Revisa tu Monedero para ver el cupón.');
 
     } catch (error: any) {
-      setErrorMsg(error.message || 'Error al procesar la compra');
+      setErrorMsg(error.response?.data?.message || 'Error al procesar la compra');
     } finally {
       setIsPurchasing(false);
     }
   };
+
+  if (loading) {
+    return <div className="min-h-screen bg-[#f8f9fa] flex justify-center items-center text-slate-500 font-medium">Cargando recompensas...</div>;
+  }
 
   return (
     <div className="min-h-screen bg-[#f8f9fa] text-slate-800 font-sans pb-24 p-5">
@@ -151,11 +135,14 @@ export const TiendaScreen = () => {
       </h2>
 
       {/* Grid de Recompensas */}
-      <div className="grid grid-cols-2 gap-4 mb-4">
-        {rewards.map((reward) => {
-          const theme = getCategoryTheme(reward.category);
-          
-          return (
+        {rewards.length === 0 ? (
+        <div className="text-center py-10 text-slate-400 font-medium">No hay ofertas disponibles en este momento.</div>
+        ) : (
+        <div className="grid grid-cols-2 gap-4 mb-4">
+          {rewards.map((reward) => {
+            const theme = getCategoryTheme(reward.category);
+
+            return (
             <div 
               key={reward._id}
               className="bg-white p-4 rounded-3xl shadow-[0_2px_10px_rgba(0,0,0,0.03)] flex flex-col h-full min-h-[220px]"
@@ -170,7 +157,7 @@ export const TiendaScreen = () => {
                 </h3>
                 
                 <p className="text-[10px] font-medium text-slate-400 leading-tight mb-2 truncate">
-                  {reward.businessId.name} • {reward.businessId.city}
+                  {reward.businessId.name} • {reward.businessId.municipality}
                 </p>
               </div>
 
@@ -184,6 +171,7 @@ export const TiendaScreen = () => {
           );
         })}
       </div>
+      )}
 
       {/* Modal de Confirmación */}
       {selectedReward && (

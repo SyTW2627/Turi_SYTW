@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useDispatch } from 'react-redux';
+import { loginSuccess } from '../../store/slices/authSlice.js';
 import axios from 'axios';
 
 export default function RegisterScreen() {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
   const [formData, setFormData] = useState({
     username: '',
     email: '',
@@ -28,9 +31,10 @@ export default function RegisterScreen() {
         password: formData.password
       }, {withCredentials: true});
 
-      localStorage.setItem('isAuthenticated', 'true');
-      localStorage.setItem('userId', response.data.user.id || response.data.user._id);
-      localStorage.setItem('userRole', response.data.user.role);
+      dispatch(loginSuccess({
+        userId: response.data.user.id || response.data.user._id,
+        role: response.data.user.role
+      }));
 
       alert('Registro exitoso. Redirigiendo al inicio de sesión...');
       navigate('/login');

@@ -11,14 +11,30 @@ import { MissionsScreen } from './pages/Missions/MissionScreen';
 import { ScanCoupon } from './pages/Business/ScanCoupon';
 import { ManageRewards } from './pages/Business/ManageRewards';
 import { BusinessDashboard } from './pages/Business/BusinessDashboard';
+import { useSelector } from 'react-redux';
+import type { RootState } from './store';
 
 import axios from 'axios';
 
 axios.defaults.withCredentials = true;
 
 const PrivateRoute = () => {
-  const isAuthenticated = localStorage.getItem('isAuthenticated') === 'true';
+  const isAuthenticated  = useSelector((state: RootState) => state.auth.isAuthenticated);
   return isAuthenticated ? <Outlet /> : <Navigate to="/login" replace />;
+};
+
+const BusinessRoute = () => {
+  const { isAuthenticated, role } = useSelector((state: RootState) => state.auth);
+  
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (role !== 'business' && role !== 'admin') {
+    return <Navigate to="/" replace />;
+  }
+
+  return <Outlet />;
 };
 
 function App() {

@@ -19,10 +19,7 @@ export const ScanCoupon: React.FC = () => {
         'http://localhost:3000/api/admin/coupons/validate',
         { qrCode: qrCode.trim() },
         {
-          headers: {
-            'X-Test-Id': '65f1a2b3c4d5e6f7a8b9c0d1', // ID del comercio o admin en testing
-            'X-Test-Role': 'admin'
-          }
+          withCredentials: true
         }
       );
 
