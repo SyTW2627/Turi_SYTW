@@ -1,9 +1,9 @@
 import type { Response } from 'express';
-import * as uuid from 'uuid';
-const uuidv4 = uuid.v4;
+import { v4 as uuidv4 } from 'uuid';
 import User from '../models/User.js';
 import Reward from '../models/Reward.js';
 import Coupon from '../models/Coupon.js';
+import Transaction from '../models/Transaction.js';
 import type { AuthRequest } from '../middlewares/authMiddleware.js'; // <-- Importamos tu interfaz
 
 export const redeemReward = async (req: AuthRequest, res: Response): Promise<Response | void> => {
@@ -48,6 +48,13 @@ export const redeemReward = async (req: AuthRequest, res: Response): Promise<Res
       acquiredAt: new Date()
     });
 
+    await Transaction.create({
+      userId,
+      amount: reward.costInCoins,
+      type: 'Compra',
+      referenceId: rewardId
+    });
+
     return res.status(200).json({
       success: true,
       message: 'Canje exitoso',
@@ -76,7 +83,7 @@ export const getMyCoupons = async (req: AuthRequest, res: Response): Promise<Res
         select: 'title description costInCoins businessId',
         populate: {
           path: 'businessId',
-          select: 'name city'
+          select: 'name municipality'
         }
       })
       .sort({ acquiredAt: -1 });
@@ -84,6 +91,19 @@ export const getMyCoupons = async (req: AuthRequest, res: Response): Promise<Res
     return res.status(200).json({ success: true, data: coupons });
   } catch (error) {
     console.error('Error al obtener el monedero:', error);
+    return res.status(500).json({ success: false, message: 'Error interno del servidor' });
+  }
+};
+
+export const getRewards = async (req: AuthRequest, res: Response): Promise<Response | void> => {
+  try {
+    const rewards = await Reward.find({ isActive: true, stock: { $gt: 0 } })
+      .populate('businessId', 'name municipality')
+      .sort({ costInCoins: 1 });
+
+    return res.status(200).json({ success: true, data: rewards });
+  } catch (error) {
+    console.error('Error al obtener recompensas:', error);
     return res.status(500).json({ success: false, message: 'Error interno del servidor' });
   }
 };

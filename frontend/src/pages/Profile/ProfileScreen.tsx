@@ -3,7 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { LogOut, Edit2, Save, Camera, Lock, X } from 'lucide-react';
 import type { IUserProfile } from '../../types/user';
 import { fetchUserProfile } from '../../services/userService';
+import { useDispatch, useSelector } from 'react-redux';
+import { logoutSuccess, updateCoins } from '../../store/slices/authSlice.js';
 import axios from 'axios';
+import type { RootState } from '../../store';
 
 // Lista estática de los 31 municipios de Tenerife
 const TENERIFE_MUNICIPALITIES = [
@@ -18,6 +21,10 @@ const TENERIFE_MUNICIPALITIES = [
 
 export const ProfileScreen = () => {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
+
+  const userId = useSelector((state: RootState) => state.auth.userId);
+
   const [profile, setProfile] = useState<IUserProfile | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -43,6 +50,7 @@ export const ProfileScreen = () => {
         const data = await fetchUserProfile(currentUser);
         setProfile(data);
         setEditForm({ username: data.username, email: data.email || '' });
+        dispatch(updateCoins(data.coins || 0)); // Actualiza el estado de monedas en Redux
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Error al conectar con la API');
       } finally {
@@ -51,7 +59,7 @@ export const ProfileScreen = () => {
     };
 
     loadProfile();
-  }, []);
+  }, [userId]);
 
   const handleLogout = async () => {
 
@@ -60,17 +68,13 @@ export const ProfileScreen = () => {
     } catch (error) {
       console.error('Error al cerrar sesión en el backend:', error);
     } finally {
-      localStorage.removeItem('isAuthenticated');
-      localStorage.removeItem('userId');
-      localStorage.removeItem('userRole');
-  
+      dispatch(logoutSuccess());
       console.log('Cerrando sesión...');
       navigate('/login');
     }
   };
 
   const handleSave = async () => {
-    // Aquí se llamará al backend para guardar los cambios de perfil
     console.log('Guardando nuevos datos...', editForm);
     
     if (profile) {

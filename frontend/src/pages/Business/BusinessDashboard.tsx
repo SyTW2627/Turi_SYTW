@@ -22,10 +22,7 @@ export const BusinessDashboard: React.FC = () => {
       try {
         // Obtenemos las recompensas para calcular métricas rápidas
         const rewardsRes = await axios.get('http://localhost:3000/api/admin/rewards', {
-          headers: {
-            'X-Test-Id': '65f1a2b3c4d5e6f7a8b9c0d1',
-            'X-Test-Role': 'admin'
-          }
+          withCredentials: true
         });
 
         const rewards = rewardsRes.data.data || [];

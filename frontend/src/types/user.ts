@@ -19,4 +19,5 @@ export interface IUserProfile {
   consecutiveDays: number;
   visitedMunicipalities: string[];
   unlockedBadges: IBadge[];
+  coins: number;
 }

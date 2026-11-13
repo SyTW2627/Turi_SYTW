@@ -19,7 +19,7 @@ export const ManageRewards: React.FC = () => {
   const fetchRewards = async () => {
     try {
       const res = await axios.get('http://localhost:3000/api/admin/rewards', {
-        headers: { 'X-Test-Id': '65f1a2b3c4d5e6f7a8b9c0d1', 'X-Test-Role': 'admin' }
+        withCredentials: true
       });
       setRewards(res.data.data);
     } catch (err) {
@@ -35,7 +35,7 @@ export const ManageRewards: React.FC = () => {
     e.preventDefault();
     try {
       await axios.post('http://localhost:3000/api/admin/rewards', formData, {
-        headers: { 'X-Test-Id': '65f1a2b3c4d5e6f7a8b9c0d1', 'X-Test-Role': 'admin' }
+        withCredentials: true
       });
       setShowModal(false);
       setFormData({ title: '', description: '', costInCoins: 50, stock: 10 });

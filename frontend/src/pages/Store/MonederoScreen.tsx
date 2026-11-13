@@ -16,7 +16,7 @@ interface ICoupon {
     businessId: {
       _id: string;
       name: string;
-      city: string;
+      municipality: string;
     };
   };
 }
@@ -34,7 +34,7 @@ const MOCK_COUPONS: ICoupon[] = [
       businessId: {
         _id: 'biz1',
         name: 'Guachinche El Primero',
-        city: 'Santa Úrsula'
+        municipality: 'Santa Úrsula'
       }
     }
   },
@@ -50,7 +50,7 @@ const MOCK_COUPONS: ICoupon[] = [
       businessId: {
         _id: 'biz2',
         name: 'Loro Parque',
-        city: 'Puerto de la Cruz'
+        municipality: 'Puerto de la Cruz'
       }
     }
   }
@@ -128,7 +128,7 @@ export const MonederoScreen = () => {
                 {/* LEYENDO DATOS ANIDADOS REALES */}
                 <p className="text-[11px] font-medium text-slate-400 flex items-center gap-1 truncate mb-2">
                   <MapPin size={12} />
-                  {coupon.rewardId.businessId.name} ({coupon.rewardId.businessId.city})
+                  {coupon.rewardId.businessId.name} ({coupon.rewardId.businessId.municipality})
                 </p>
                 <div className="flex items-center gap-2">
                   <span className="text-[10px] font-extrabold bg-green-100 text-green-700 px-2 py-0.5 rounded-md uppercase tracking-wide">

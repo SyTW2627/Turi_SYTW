@@ -1,11 +1,14 @@
 import axios from 'axios';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useDispatch } from 'react-redux';
+import { loginSuccess, updateCoins } from '../../store/slices/authSlice.js';
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const navigate = useNavigate();
+  const dispatch = useDispatch();
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -13,9 +16,12 @@ export default function LoginScreen() {
       const response = await axios.post('/api/auth/login', { email, password }, {withCredentials: true});
       
       // Guardar información inofensive para la UI en el localStorage
-      localStorage.setItem('isAuthenticated', 'true');
-      localStorage.setItem('userId', response.data.user.id || response.data.user._id);
-      localStorage.setItem('userRole', response.data.user.role);
+      dispatch(loginSuccess({ 
+        userId: response.data.user.id || response.data.user._id,
+        role: response.data.user.role
+      }));
+
+      dispatch(updateCoins(response.data.user.coins || 0)); // Actualiza el estado de monedas en Redux
 
       navigate('/');
     } catch (error) {
