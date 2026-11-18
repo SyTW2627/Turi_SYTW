@@ -11,6 +11,7 @@ import { MissionsScreen } from './pages/Missions/MissionScreen';
 import { ScanCoupon } from './pages/Business/ScanCoupon';
 import { ManageRewards } from './pages/Business/ManageRewards';
 import { BusinessDashboard } from './pages/Business/BusinessDashboard';
+import { AdminMissionsScreen } from './pages/Admin/AdminMissionsScreen';
 import { useSelector } from 'react-redux';
 import type { RootState } from './store';
 
@@ -19,18 +20,32 @@ import axios from 'axios';
 axios.defaults.withCredentials = true;
 
 const PrivateRoute = () => {
-  const isAuthenticated  = useSelector((state: RootState) => state.auth.isAuthenticated);
+  const isAuthenticated = useSelector((state: RootState) => state.auth.isAuthenticated);
   return isAuthenticated ? <Outlet /> : <Navigate to="/login" replace />;
 };
 
 const BusinessRoute = () => {
   const { isAuthenticated, role } = useSelector((state: RootState) => state.auth);
-  
+
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
 
   if (role !== 'business' && role !== 'admin') {
+    return <Navigate to="/" replace />;
+  }
+
+  return <Outlet />;
+};
+
+const AdminRoute = () => {
+  const { isAuthenticated, role } = useSelector((state: RootState) => state.auth);
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (role !== 'admin') {
     return <Navigate to="/" replace />;
   }
 
@@ -45,11 +60,18 @@ function App() {
         <Route path="/login" element={<LoginScreen />} />
         <Route path="/registro" element={<RegisterScreen />} />
 
-        {/* Rutas del Panel de Comercio / Administración */}
-        <Route element={<PrivateRoute />}>
+        {/* Rutas del Panel de Comercio */}
+        <Route element={<BusinessRoute />}>
           <Route path="/comercio" element={<BusinessDashboard />} />
           <Route path="/comercio/validar" element={<ScanCoupon />} />
           <Route path="/comercio/recompensas" element={<ManageRewards />} />
+        </Route>
+
+        {/* Rutas exclusivas de Administración */}
+        <Route element={<AdminRoute />}>
+          <Route element={<MainLayout />}>
+            <Route path="/admin/missions" element={<AdminMissionsScreen />} />
+          </Route>
         </Route>
 
         {/* Rutas Privadas / Principales del Jugador (Envueltas en MainLayout para tener BottomNav) */}
@@ -58,7 +80,7 @@ function App() {
             <Route path="/" element={<MapView />} />
             <Route path="/perfil" element={<ProfileScreen />} />
             <Route path="/mision/:id" element={<MissionCamera />} />
-            
+
             <Route path="/misiones" element={<MissionsScreen />} />
             <Route path="/tienda" element={<TiendaScreen />} />
             <Route path="/monedero" element={<MonederoScreen />} />

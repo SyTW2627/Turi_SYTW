@@ -1,79 +1,44 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useDispatch, useSelector } from 'react-redux';
+import axios from 'axios';
+import { setMissions, type IMission } from '../../store/slices/missionsSlice';
+import type { RootState, AppDispatch } from '../../store';
 import { MapPin, Search, Star, Navigation, Compass, Coffee, Camera } from 'lucide-react';
-
-interface IMission {
-  _id: string;
-  title: string;
-  description: string;
-  category: string;
-  municipality: string;
-  location: {
-    type: 'Point';
-    coordinates: number[]; // [longitud, latitud]
-  };
-  validationRadiusMeters: number;
-  xpReward: number;
-  coinReward: number;
-  sponsorId?: {
-    _id: string;
-    name: string;
-  };
-}
-
-// Mock de misiones (Hasta que conectemos con GET /api/missions)
-const MOCK_MISSIONS: IMission[] = [
-  {
-    _id: '6aeda5285f903791dc0f4acf',
-    title: 'Caminante TF',
-    description: 'Saca una foto del Teide desde los Roques de García.',
-    category: 'Naturaleza',
-    municipality: 'La Orotava',
-    validationRadiusMeters: 100,
-    xpReward: 250,
-    coinReward: 150,
-    location: { type: 'Point', coordinates: [-16.629, 28.224] }
-  },
-  {
-    _id: '6aeda5285f903791dc0f4ad0',
-    title: 'Cata de Vino Local',
-    description: 'Tómate un cuarto de vino en El Cubano.',
-    category: 'Guachinches',
-    municipality: 'La Orotava',
-    validationRadiusMeters: 50,
-    xpReward: 100,
-    coinReward: 300,
-    sponsorId: {
-      _id: '6aeda5285f903791dc0f4acd',
-      name: 'Guachinche El Cubano'
-    },
-    location: { type: 'Point', coordinates: [-16.522, 28.391] }
-  }
-];
 
 export const MissionsScreen = () => {
   const navigate = useNavigate();
-  const [missions, setMissions] = useState<IMission[]>([]);
-  const [loading, setLoading] = useState(true);
+  const dispatch = useDispatch<AppDispatch>();
+
+  // Leemos las misiones y el rol desde Redux
+  const missions = useSelector((state: RootState) => state.missions.items);
+  const role = useSelector((state: RootState) => state.auth.role);
+
+  const [loading, setLoading] = useState(missions.length === 0);
+  const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
-    // Aquí irá el fetch real al backend: GET /api/missions
     const fetchMissions = async () => {
       try {
-        await new Promise(resolve => setTimeout(resolve, 500));
-        setMissions(MOCK_MISSIONS);
-      } catch (error) {
-        console.error('Error al cargar misiones', error);
+        const response = await axios.get<IMission[]>('/api/missions');
+        dispatch(setMissions(response.data));
+      } catch (err) {
+        console.error('Error al cargar misiones:', err);
+        setError('No se pudieron cargar las misiones. Comprueba tu conexión.');
       } finally {
         setLoading(false);
       }
     };
 
-    fetchMissions();
-  }, []);
+    // Solo pedimos al backend si todavía no están cargadas en Redux
+    if (missions.length === 0) {
+      fetchMissions();
+    } else {
+      setLoading(false);
+    }
+  }, [dispatch, missions.length]);
 
-  // Asignar iconos dinámicos según la categoría
   const getCategoryIcon = (category: string) => {
     switch (category.toLowerCase()) {
       case 'naturaleza': return <Compass size={24} className="text-green-500" />;
@@ -94,24 +59,51 @@ export const MissionsScreen = () => {
     }
   };
 
-  const filteredMissions = missions.filter(m => 
-    m.title.toLowerCase().includes(searchTerm.toLowerCase()) || 
-    m.municipality.toLowerCase().includes(searchTerm.toLowerCase())
+  const filteredMissions = missions.filter(
+    (m) =>
+      m.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      m.municipality.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   if (loading) {
-    return <div className="min-h-screen bg-slate-50 flex justify-center items-center text-slate-500 font-medium">Buscando misiones cercanas...</div>;
+    return (
+      <div className="min-h-screen bg-slate-50 flex justify-center items-center text-slate-500 font-medium">
+        Buscando misiones cercanas...
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex justify-center items-center text-red-500 font-medium p-6 text-center">
+        {error}
+      </div>
+    );
   }
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 font-sans pb-24 p-5">
-      
       {/* Cabecera y Buscador */}
       <div className="mb-6 mt-2 px-1">
-        <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Explora Tenerife</h1>
-        <p className="text-slate-500 text-sm font-medium mt-1 mb-6">
-          Completa retos y gana recompensas
-        </p>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
+              Explora Tenerife
+            </h1>
+            <p className="text-slate-500 text-sm font-medium mt-1 mb-6">
+              Completa retos y gana recompensas
+            </p>
+          </div>
+
+          {role === 'admin' && (
+            <button
+              onClick={() => navigate('/admin/missions')}
+              className="bg-slate-900 hover:bg-slate-800 text-white px-3.5 py-2 rounded-xl text-xs font-bold shadow-sm active:scale-95 transition-all shrink-0 mt-1"
+            >
+              Gestionar Misiones
+            </button>
+          )}
+        </div>
 
         <div className="relative">
           <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
@@ -135,29 +127,33 @@ export const MissionsScreen = () => {
           </div>
         ) : (
           filteredMissions.map((mission) => (
-            <div 
+            <div
               key={mission._id}
               onClick={() => navigate('/', { state: { openMissionId: mission._id } })}
               className="bg-white p-4 rounded-3xl shadow-[0_2px_10px_rgba(0,0,0,0.03)] border border-transparent hover:border-slate-100 flex gap-4 cursor-pointer active:scale-[0.98] transition-all"
             >
               {/* Icono de Categoría */}
-              <div className={`w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 ${getCategoryBg(mission.category)}`}>
+              <div
+                className={`w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 ${getCategoryBg(
+                  mission.category
+                )}`}
+              >
                 {getCategoryIcon(mission.category)}
               </div>
-              
+
               {/* Información Central */}
               <div className="flex-1 min-w-0 flex flex-col justify-center">
                 <h3 className="font-extrabold text-slate-800 text-[15px] leading-tight mb-1 truncate">
                   {mission.title}
                 </h3>
-                
+
                 <div className="flex items-center gap-1.5 text-slate-500 mb-2.5">
                   <MapPin size={12} className="shrink-0" />
                   <span className="text-[11px] font-medium truncate">
                     {mission.municipality}
-                    {mission.sponsorId && (
+                    {mission.sponsorId?.name && (
                       <span className="text-orange-500 font-bold ml-1">
-                        • {mission.sponsorId.name}
+                        - {mission.sponsorId.name}
                       </span>
                     )}
                   </span>

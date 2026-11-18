@@ -1,14 +1,19 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import request from 'supertest';
 import express from 'express';
+import cookieParser from 'cookie-parser';
+import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import userRoutes from '../../src/routes/userRoutes.js';
 import User from '../../src/models/User.js';
 import '../../src/models/Badge.js';
 
+const JWT_SECRET = process.env.JWT_SECRET || 'default_secret_key';
+
 const app = express();
 app.use(express.json());
+app.use(cookieParser());
 app.use('/api/users', userRoutes);
 
 let mongoServer: MongoMemoryServer;
@@ -28,13 +33,12 @@ afterAll(async () => {
 });
 
 describe('GET /api/users/:id - Perfil de Usuario', () => {
-
   it('Debe devolver el perfil completo con cálculos y sin contraseña', async () => {
     await User.create({
       username: 'JugadorTop',
       email: 'top@test.com',
       passwordHash: 'hash1',
-      xp: 2000
+      xp: 2000,
     });
 
     const mainUser = await User.create({
@@ -44,10 +48,14 @@ describe('GET /api/users/:id - Perfil de Usuario', () => {
       xp: 1450,
       level: 7,
       consecutiveDays: 9,
-      visitedMunicipalities: ['La Laguna', 'La Orotava', 'Garachico', 'Buenavista']
+      visitedMunicipalities: ['La Laguna', 'La Orotava', 'Garachico', 'Buenavista'],
     });
 
-    const response = await request(app).get(`/api/users/${mainUser._id}`);
+    const token = jwt.sign({ id: mainUser._id, role: mainUser.role || 'user' }, JWT_SECRET);
+
+    const response = await request(app)
+      .get(`/api/users/${mainUser._id}`)
+      .set('Cookie', [`token=${token}`]);
 
     expect(response.status).toBe(200);
     expect(response.body.passwordHash).toBeUndefined();
@@ -60,7 +68,11 @@ describe('GET /api/users/:id - Perfil de Usuario', () => {
 
   it('Debe devolver 404 si el usuario no existe', async () => {
     const fakeId = new mongoose.Types.ObjectId();
-    const response = await request(app).get(`/api/users/${fakeId}`);
+    const token = jwt.sign({ id: fakeId, role: 'user' }, JWT_SECRET);
+
+    const response = await request(app)
+      .get(`/api/users/${fakeId}`)
+      .set('Cookie', [`token=${token}`]);
 
     expect(response.status).toBe(404);
     expect(response.body.message).toBe('Usuario no encontrado');

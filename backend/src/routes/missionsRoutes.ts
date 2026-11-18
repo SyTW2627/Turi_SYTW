@@ -1,12 +1,22 @@
 import { Router } from 'express';
-import { getMissions, getMissionById } from '../controllers/missionsController.js';
+import {
+  getMissions,
+  getMissionById,
+  createMission,
+  updateMission,
+  deleteMission,
+} from '../controllers/missionsController.js';
+import { authenticate, checkRole } from '../middlewares/authMiddleware.js';
 
 const router = Router();
 
-// GET /api/missions
+// Rutas públicas / usuarios
 router.get('/', getMissions);
-
-// GET /api/missions/:id
 router.get('/:id', getMissionById);
+
+// Rutas protegidas (Solo Admin)
+router.post('/', authenticate, checkRole(['admin']), createMission);
+router.put('/:id', authenticate, checkRole(['admin']), updateMission);
+router.delete('/:id', authenticate, checkRole(['admin']), deleteMission);
 
 export default router;

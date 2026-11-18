@@ -23,7 +23,7 @@ export const ProfileScreen = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
-  const userId = useSelector((state: RootState) => state.auth.userId);
+  const { userId } = useSelector((state: RootState) => state.auth);
 
   const [profile, setProfile] = useState<IUserProfile | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -43,7 +43,7 @@ export const ProfileScreen = () => {
     const loadProfile = async () => {
       try {
         setLoading(true);
-        const currentUser = localStorage.getItem('userId');
+        const currentUser = userId || localStorage.getItem('userId');
         if (!currentUser) {
           throw new Error('Usuario no autenticado');
         }
@@ -59,10 +59,9 @@ export const ProfileScreen = () => {
     };
 
     loadProfile();
-  }, [userId]);
+  }, [userId, dispatch]);
 
   const handleLogout = async () => {
-
     try {
       await axios.post('/api/auth/logout');
     } catch (error) {

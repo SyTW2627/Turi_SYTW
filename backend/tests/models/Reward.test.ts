@@ -37,6 +37,7 @@ describe('Modelo de Recompensa', () => {
       businessId: new mongoose.Types.ObjectId(),
       title: 'Recompensa de prueba',
       description: 'Descripción de la recompensa de prueba',
+      category: 'Gastronomía', // Usa un valor válido si category tiene enum en Reward.ts
       costInCoins: 100,
       stock: 10,
       isActive: true
@@ -52,6 +53,7 @@ describe('Modelo de Recompensa', () => {
     const invalidReward = new Reward({
       businessId: new mongoose.Types.ObjectId(),
       description: 'Descripción de la recompensa de prueba',
+      category: 'Gastronomía',
       costInCoins: 100,
       stock: 10,
       isActive: true
