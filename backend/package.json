@@ -9,7 +9,7 @@
     "dev": "tsx watch src/index.ts",
     "doc": "typedoc",
     "test": "env-cmd -f ./test.env vitest run --no-file-parallelism",
-    "coverage": "env-cmd -f ./config/test.env vitest run --coverage --no-file-parallelism --coverage.include=src/**/*.{ts,tsx,js,jsx} --coverage.exclude=src/index.ts"
+    "coverage": "env-cmd -f ./test.env vitest run --coverage --no-file-parallelism --coverage.include=src/**/*.{ts,tsx,js,jsx} --coverage.exclude=src/index.ts"
   },
   "keywords": [],
   "author": "",
