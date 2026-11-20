@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Heart, MessageCircle, MapPin, Flame, CheckCircle, X, Send, Loader2 } from 'lucide-react';
 import axios from 'axios';
 
@@ -36,7 +37,7 @@ interface IComment {
 
 export const SocialFeed = () => {
   const [publications, setPublications] = useState<IPublication[]>([]);  // Estado para almacenar las publicaciones
-  const [page, setPage] = useState<number>(1);  // Estado para la paginación
+  const [, setPage] = useState<number>(1);  // Estado para la paginación
   const [hasMore, setHasMore] = useState<boolean>(true);  // Estado para saber si hay más publicaciones
   const [loading, setLoading] = useState<boolean>(false);  // Estado para el indicador de carga
 
@@ -47,6 +48,17 @@ export const SocialFeed = () => {
   const [postingComment, setPostingComment] = useState<boolean>(false);  // Estado para el indicador de carga al publicar un coment
 
   const observer = useRef<IntersectionObserver | null>(null);  // Observar la carga infinita
+
+  const navigate = useNavigate();
+
+  const handleGoToProfile = (userId?: any) => {
+    const targetId = typeof userId === 'object' ? userId?._id : userId;
+    if (targetId && targetId !== 'undefined') {
+      navigate(`/perfil/${targetId}`);
+    } else {
+      console.warn('ID de usuario inválido');
+    }
+  };
 
   const fetchFeed = useCallback(async (pagNum: number) => {
     try {
@@ -222,36 +234,40 @@ const getSafeImageUrl = (url?: string, fallbackSeed: string = 'avatar') => {
               className="bg-white rounded-[28px] p-4 shadow-[0_4px_20px_rgba(0,0,0,0.03)] border border-slate-100"
             >
               {/* Header del Post */}
-              <div className="flex justify-between items-start mb-3">
-                <div className="flex gap-3 items-center">
-                  <img
+                <div className="flex justify-between items-start mb-3">
+                <div 
+                    onClick={() => handleGoToProfile(pub.userId)}
+                    className="flex gap-3 items-center cursor-pointer group"
+                >
+                    <img
                     src={getSafeImageUrl(pub.userId?.avatarUrl, pub.userId?.username || 'user')}
                     alt={pub.userId?.username || 'Usuario'}
-                    className="w-11 h-11 rounded-full object-cover bg-slate-100"
-                  />
-                  <div>
+                    className="w-11 h-11 rounded-full object-cover bg-slate-100 group-hover:ring-2 group-hover:ring-green-500 transition-all"
+                    />
+                    <div>
                     <div className="flex items-center gap-1.5 mb-0.5">
-                      <span className="font-extrabold text-[#1a1f36] text-[14px]">{pub.userId?.username}</span>
-                      <span className="bg-[#1a1f36] text-white text-[9px] px-1.5 py-0.5 rounded-md font-bold">
+                        <span className="font-extrabold text-[#1a1f36] text-[14px] group-hover:text-green-600 transition-colors">
+                        {pub.userId?.username || 'Anónimo'}
+                        </span>
+                        <span className="bg-[#1a1f36] text-white text-[9px] px-1.5 py-0.5 rounded-md font-bold">
                         NV. {pub.userId?.level || 1}
-                      </span>
+                        </span>
                     </div>
                     {pub.missionId && (
-                      <p className="text-xs font-semibold text-green-600 flex items-center gap-1 leading-tight">
+                        <p className="text-xs font-semibold text-green-600 flex items-center gap-1 leading-tight">
                         <MapPin size={12} className="shrink-0 text-red-500 fill-red-500" />
                         <span>{pub.missionId.title}, <span className="text-green-500">{pub.missionId.municipality}</span></span>
-                      </p>
+                        </p>
                     )}
-                  </div>
+                    </div>
                 </div>
 
                 {pub.missionId?.xpReward && (
-                  <div className="bg-purple-100 text-purple-700 text-[10px] font-extrabold px-2.5 py-1 rounded-lg shrink-0">
+                    <div className="bg-purple-100 text-purple-700 text-[10px] font-extrabold px-2.5 py-1 rounded-lg shrink-0">
                     +{pub.missionId.xpReward} XP
-                  </div>
+                    </div>
                 )}
-              </div>
-
+                </div>
               {/* Imagen de la publicación */}
               {pub.imageUrl && !pub.imageUrl.startsWith('file:///') && (
                 <div className="relative rounded-[20px] overflow-hidden mb-3 aspect-[4/3] bg-slate-100">
@@ -332,20 +348,26 @@ const getSafeImageUrl = (url?: string, fallbackSeed: string = 'avatar') => {
               ) : comments.length === 0 ? (
                 <p className="text-center text-xs text-slate-400 py-8">Sé el primero en comentar esta hazaña.</p>
               ) : (
-                comments.map((c) => (
+                comments.map((c: any) => (
                   <div key={c._id} className="flex gap-2.5 items-start bg-slate-50 p-3 rounded-2xl">
-                    <img
-                      src={c.userId?.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${c.userId?.username}`}
-                      alt={c.userId?.username}
-                      className="w-8 h-8 rounded-full object-cover"
-                    />
-                    <div className="flex-1 min-w-0">
+                      <img
+                      src={getSafeImageUrl(c.userId?.avatarUrl, c.userId?.username || 'user')}
+                      alt={c.userId?.username || 'Usuario'}
+                      onClick={() => handleGoToProfile(c.userId)}
+                      className="w-8 h-8 rounded-full object-cover cursor-pointer hover:ring-2 hover:ring-green-500 transition-all"
+                      />
+                      <div className="flex-1 min-w-0">
                       <div className="flex justify-between items-baseline mb-0.5">
-                        <span className="font-bold text-xs text-slate-800">{c.userId?.username}</span>
-                        <span className="text-[10px] text-slate-400">{timeAgo(c.postedAt)}</span>
+                          <span 
+                          onClick={() => handleGoToProfile(c.userId?._id)}
+                          className="font-bold text-xs text-slate-800 cursor-pointer hover:text-green-600 transition-colors"
+                          >
+                          {c.userId?.username}
+                          </span>
+                          <span className="text-[10px] text-slate-400">{timeAgo(c.postedAt)}</span>
                       </div>
                       <p className="text-xs text-slate-600 leading-normal">{c.text}</p>
-                    </div>
+                      </div>
                   </div>
                 ))
               )}
