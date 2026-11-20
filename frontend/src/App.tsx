@@ -13,6 +13,7 @@ import { ManageRewards } from './pages/Business/ManageRewards';
 import { BusinessDashboard } from './pages/Business/BusinessDashboard';
 import { AdminMissionsScreen } from './pages/Admin/AdminMissionsScreen';
 import { SocialFeed } from './pages/Social/SocialFeed';
+import { UserProfileScreen } from './pages/Profile/UserProfileScreen';
 import { useSelector } from 'react-redux';
 import type { RootState } from './store';
 
@@ -80,6 +81,7 @@ function App() {
           <Route element={<MainLayout />}>
             <Route path="/" element={<MapView />} />
             <Route path="/perfil" element={<ProfileScreen />} />
+            <Route path="/perfil/:id" element={<UserProfileScreen />} />
             <Route path="/mision/:id" element={<MissionCamera />} />
 
             <Route path="/misiones" element={<MissionsScreen />} />
