@@ -4,7 +4,7 @@ import User from '../models/User.js';
 import Reward from '../models/Reward.js';
 import Coupon from '../models/Coupon.js';
 import Transaction from '../models/Transaction.js';
-import type { AuthRequest } from '../middlewares/authMiddleware.js'; // <-- Importamos tu interfaz
+import type { AuthRequest } from '../middlewares/authMiddleware.js';
 
 export const redeemReward = async (req: AuthRequest, res: Response): Promise<Response | void> => {
   try {

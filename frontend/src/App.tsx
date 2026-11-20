@@ -12,6 +12,7 @@ import { ScanCoupon } from './pages/Business/ScanCoupon';
 import { ManageRewards } from './pages/Business/ManageRewards';
 import { BusinessDashboard } from './pages/Business/BusinessDashboard';
 import { AdminMissionsScreen } from './pages/Admin/AdminMissionsScreen';
+import { SocialFeed } from './pages/Social/SocialFeed';
 import { useSelector } from 'react-redux';
 import type { RootState } from './store';
 
@@ -84,6 +85,7 @@ function App() {
             <Route path="/misiones" element={<MissionsScreen />} />
             <Route path="/tienda" element={<TiendaScreen />} />
             <Route path="/monedero" element={<MonederoScreen />} />
+            <Route path="/comunidad" element={<SocialFeed />} />
           </Route>
         </Route>
 
