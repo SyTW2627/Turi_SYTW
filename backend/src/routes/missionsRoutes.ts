@@ -5,6 +5,7 @@ import {
   createMission,
   updateMission,
   deleteMission,
+  completeMission,
 } from '../controllers/missionsController.js';
 import { authenticate, checkRole } from '../middlewares/authMiddleware.js';
 
@@ -13,6 +14,7 @@ const router = Router();
 // Rutas públicas / usuarios
 router.get('/', getMissions);
 router.get('/:id', getMissionById);
+router.post('/:id/complete', completeMission);
 
 // Rutas protegidas (Solo Admin)
 router.post('/', authenticate, checkRole(['admin']), createMission);
