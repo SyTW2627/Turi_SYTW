@@ -15,11 +15,24 @@ import { AdminMissionsScreen } from './pages/Admin/AdminMissionsScreen';
 import { SocialFeed } from './pages/Social/SocialFeed';
 import { UserProfileScreen } from './pages/Profile/UserProfileScreen';
 import { useSelector } from 'react-redux';
-import type { RootState } from './store';
+import { store, type RootState } from './store';
+import { logoutSuccess } from './store/slices/authSlice';
 
 import axios from 'axios';
 
 axios.defaults.withCredentials = true;
+
+// Si la cookie de sesión expira, automáticamente hacemos logout en el frontend
+axios.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (axios.isAxiosError(error) && error.response?.status === 401) {
+      store.dispatch(logoutSuccess());
+    }
+    return Promise.reject(error);
+  }
+);
+
 
 const PrivateRoute = () => {
   const isAuthenticated = useSelector((state: RootState) => state.auth.isAuthenticated);
