@@ -20,7 +20,7 @@ export const ScanCoupon: React.FC = () => {
 
     try {
       const response = await axios.post(
-        'http://localhost:3000/api/admin/coupons/validate',
+        '/api/admin/coupons/validate',
         { qrCode: codeToValidate.trim() },
         { withCredentials: true }
       );

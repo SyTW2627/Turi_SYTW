@@ -49,6 +49,56 @@ export const createMission = async (req: Request, res: Response): Promise<void> 
   }
 };
 
+import { grantRewardsToUser } from '../services/xpEngine.js';
+
+// Completar una misión y asignar XP + Monedas al usuario
+export const completeMission = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const { userId, imageUrl } = req.body;
+
+    if (!userId) {
+      res.status(400).json({ error: 'El userId es obligatorio para completar la misión' });
+      return;
+    }
+
+    const mission = await Mission.findById(id);
+    if (!mission) {
+      res.status(404).json({ error: 'Misión no encontrada' });
+      return;
+    }
+
+    // Asignar XP, monedas y municipio (si el modelo Mission tiene municipality)
+    const rewardResult = await grantRewardsToUser(
+      userId,
+      mission.xpReward || 0,
+      mission.coinReward || 0,
+      (mission as any).municipality
+    );
+
+    res.status(200).json({
+      message: rewardResult.leveledUp
+        ? `¡Misión completada y subiste al nivel ${rewardResult.newLevel}!`
+        : '¡Misión completada con éxito!',
+      reward: {
+        xpAdded: rewardResult.xpAdded,
+        coinsAdded: rewardResult.coinsAdded,
+        leveledUp: rewardResult.leveledUp,
+        previousLevel: rewardResult.previousLevel,
+        newLevel: rewardResult.newLevel,
+        currentXp: rewardResult.user.xp,
+        nextLevelXp: rewardResult.nextLevelXp,
+        totalCoins: rewardResult.user.coins,
+        rankName: rewardResult.rankName,
+      },
+      imageUrl,
+    });
+  } catch (error) {
+    console.error('Error al completar la misión:', error);
+    res.status(500).json({ error: 'Error interno al procesar las recompensas de la misión' });
+  }
+};
+
 // Actualizar una misión existente (Solo Admin)
 export const updateMission = async (req: Request, res: Response): Promise<void> => {
   try {

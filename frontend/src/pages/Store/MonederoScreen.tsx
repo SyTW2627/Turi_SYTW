@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Ticket, QrCode, X, Clock, MapPin, ArrowLeft } from 'lucide-react';
+import axios from 'axios';
 
 // Interfaz que refleja el doble .populate() de Mongoose
 interface ICoupon {
@@ -65,18 +66,21 @@ export const MonederoScreen = () => {
 
   useEffect(() => {
     const fetchCoupons = async () => {
-      try {
-        await new Promise(resolve => setTimeout(resolve, 600));
-        setCoupons(MOCK_COUPONS);
-      } catch (error) {
-        console.error('Error al cargar cupones', error);
-      } finally {
-        setLoading(false);
-      }
-    };
+    try {
+      const response = await axios.get('/api/store/my-coupons', {
+        withCredentials: true,
+      });
+      // Si tu backend devuelve { success: true, data: [...] } usa response.data.data
+      setCoupons(response.data.data || response.data);
+    } catch (error) {
+      console.error('Error al cargar cupones', error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    fetchCoupons();
-  }, []);
+  fetchCoupons();
+}, []);
 
   if (loading) {
     return <div className="min-h-screen bg-[#f8f9fa] flex justify-center items-center font-medium text-slate-500">Cargando tu monedero...</div>;
