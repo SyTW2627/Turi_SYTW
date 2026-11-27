@@ -42,7 +42,6 @@ export default function MissionCamera() {
   const dispatch = useDispatch();
   const { id } = useParams();
   const webcamRef = useRef<Webcam>(null);
-  const { userId } = useSelector((state: RootState) => state.auth);
 
   // Estados para manejar la ubicación del usuario, la distancia a la misión y la imagen capturada
   const [mission, setMission] = useState<any>(null);

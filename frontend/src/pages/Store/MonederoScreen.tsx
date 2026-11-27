@@ -22,41 +22,6 @@ interface ICoupon {
   };
 }
 
-const MOCK_COUPONS: ICoupon[] = [
-  {
-    _id: '1',
-    qrCode: 'TF-8842-Q',
-    status: 'Activo',
-    acquiredAt: new Date().toISOString(),
-    rewardId: {
-      _id: 'rew1',
-      title: 'Postre de Quesillo Gratis',
-      description: 'Presenta este código al pedir tu menú para recibir un quesillo casero.',
-      businessId: {
-        _id: 'biz1',
-        name: 'Guachinche El Primero',
-        municipality: 'Santa Úrsula'
-      }
-    }
-  },
-  {
-    _id: '2',
-    qrCode: 'LP-9921-X',
-    status: 'Activo',
-    acquiredAt: new Date(Date.now() - 86400000).toISOString(),
-    rewardId: {
-      _id: 'rew2',
-      title: 'Entrada Loro Parque (-20%)',
-      description: 'Descuento válido para una entrada de adulto residente.',
-      businessId: {
-        _id: 'biz2',
-        name: 'Loro Parque',
-        municipality: 'Puerto de la Cruz'
-      }
-    }
-  }
-];
-
 export const MonederoScreen = () => {
   const navigate = useNavigate();
   
