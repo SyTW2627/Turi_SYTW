@@ -2,9 +2,9 @@ name: CI Pipeline - Development Branch
 
 on:
   push:
-    branches: [ dev ]
+    branches: [ dev, CI ]
   pull_request:
-    branches: [ dev ]
+    branches: [ dev, CI ]
 
 jobs:
   build-and-test:
