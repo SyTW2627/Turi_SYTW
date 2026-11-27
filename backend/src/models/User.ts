@@ -14,6 +14,7 @@ export interface IUser extends Document {
   createdAt: Date;
   updatedAt: Date;
   role: 'tourist' | 'admin' | 'business';
+  completedMissions: mongoose.Types.ObjectId[];
 }
 
 const UserSchema: Schema = new Schema({
@@ -40,7 +41,8 @@ const UserSchema: Schema = new Schema({
     type: String,
     enum: ['tourist', 'admin', 'business'],
     default: 'tourist'
-  }
+  },
+  completedMissions: [{ type: Schema.Types.ObjectId, ref: 'Mission' }]
 }, { 
   timestamps: true 
 });

@@ -24,7 +24,9 @@ interface IReward {
 export const TiendaScreen = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
-  const userCoins = useSelector((state: RootState) => state.auth.coins);
+  
+  // 1. Fuente única de verdad: Redux
+  const userCoins = useSelector((state: RootState) => state.auth.coins ?? 0);
   
   const [rewards, setRewards] = useState<IReward[]>([]);
   const [loading, setLoading] = useState(true);
@@ -34,21 +36,32 @@ export const TiendaScreen = () => {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    const fetchCatalog = async () => {
+    const fetchData = async () => {
       try {
         setLoading(true);
-        const response = await axios.post('/api/store/rewards');
+        const token = localStorage.getItem('token');
+        const headers = token ? { Authorization: `Bearer ${token}` } : {};
+
+        // Cargar catálogo de ofertas
+        const response = await axios.post('/api/store/rewards', {}, { headers });
         setRewards(response.data.data);
 
+        // Actualizar las monedas globales en Redux con los datos más recientes del perfil
+        if (token) {
+          const profileRes = await axios.get('/api/users/profile', { headers });
+          if (profileRes.data?.coins !== undefined) {
+            dispatch(updateCoins(profileRes.data.coins));
+          }
+        }
       } catch (error) {
-        console.error('Error fetching rewards or user data:', error);
+        console.error('Error al obtener recompensas o perfil:', error);
       } finally {
         setLoading(false);
       }
     };
 
-    fetchCatalog();
-  }, []);
+    fetchData();
+  }, [dispatch]);
 
   const getCategoryTheme = (category: string) => {
     switch (category) {
@@ -67,13 +80,20 @@ export const TiendaScreen = () => {
     setErrorMsg(null);
     
     try {
+      const token = localStorage.getItem('token');
+      
       const response = await axios.post(
         '/api/store/redeem',
         { rewardId: selectedReward._id },
-        { withCredentials: true }
+        { 
+          headers: token ? { Authorization: `Bearer ${token}` } : {}
+        }
       );
       
-      dispatch(updateCoins(response.data.data.newBalance));
+      const newBalance = response.data.data.newBalance;
+
+      // 2. Actualizamos Redux al hacer la compra
+      dispatch(updateCoins(newBalance));
 
       setRewards(prevRewards => 
         prevRewards.map(r => r._id === selectedReward._id ? { ...r, stock: r.stock - 1 } : r)
@@ -135,42 +155,42 @@ export const TiendaScreen = () => {
       </h2>
 
       {/* Grid de Recompensas */}
-        {rewards.length === 0 ? (
+      {rewards.length === 0 ? (
         <div className="text-center py-10 text-slate-400 font-medium">No hay ofertas disponibles en este momento.</div>
-        ) : (
+      ) : (
         <div className="grid grid-cols-2 gap-4 mb-4">
           {rewards.map((reward) => {
             const theme = getCategoryTheme(reward.category);
 
             return (
-            <div 
-              key={reward._id}
-              className="bg-white p-4 rounded-3xl shadow-[0_2px_10px_rgba(0,0,0,0.03)] flex flex-col h-full min-h-[220px]"
-            >
-              <div>
-                <span className={`inline-block px-3 py-1 rounded-xl text-[10px] font-extrabold mb-3 ${theme.tag}`}>
-                  {reward.category}
-                </span>
-                
-                <h3 className="font-extrabold text-[#2a304d] text-[15px] leading-tight mb-1">
-                  {reward.title}
-                </h3>
-                
-                <p className="text-[10px] font-medium text-slate-400 leading-tight mb-2 truncate">
-                  {reward.businessId.name} • {reward.businessId.municipality}
-                </p>
-              </div>
-
-              <button
-                onClick={() => setSelectedReward(reward)}
-                className={`w-full py-2.5 mt-auto rounded-xl text-xs font-bold text-white shadow-sm active:scale-95 transition-transform ${theme.button}`}
+              <div 
+                key={reward._id}
+                className="bg-white p-4 rounded-3xl shadow-[0_2px_10px_rgba(0,0,0,0.03)] flex flex-col h-full min-h-[220px]"
               >
-                Canjear {reward.costInCoins} 🪙
-              </button>
-            </div>
-          );
-        })}
-      </div>
+                <div>
+                  <span className={`inline-block px-3 py-1 rounded-xl text-[10px] font-extrabold mb-3 ${theme.tag}`}>
+                    {reward.category}
+                  </span>
+                  
+                  <h3 className="font-extrabold text-[#2a304d] text-[15px] leading-tight mb-1">
+                    {reward.title}
+                  </h3>
+                  
+                  <p className="text-[10px] font-medium text-slate-400 leading-tight mb-2 truncate">
+                    {reward.businessId?.name || 'Comercio'} • {reward.businessId?.municipality || 'Tenerife'}
+                  </p>
+                </div>
+
+                <button
+                  onClick={() => setSelectedReward(reward)}
+                  className={`w-full py-2.5 mt-auto rounded-xl text-xs font-bold text-white shadow-sm active:scale-95 transition-transform ${theme.button}`}
+                >
+                  Canjear {reward.costInCoins} 🪙
+                </button>
+              </div>
+            );
+          })}
+        </div>
       )}
 
       {/* Modal de Confirmación */}
