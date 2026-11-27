@@ -2,10 +2,9 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import Webcam from 'react-webcam';
 import { Camera, X, CheckCircle, AlertCircle, RefreshCw, Send, Loader2, Sparkles } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useDispatch, useSelector } from 'react-redux';
+import { useDispatch } from 'react-redux';
 import axios from 'axios';
 import { updateCoins } from '../store/slices/authSlice.js';
-import type { RootState } from '../store';
 
 // Pasar de DataURL a File para poder subir la imagen al backend
 const dataURLtoFile = (dataurl: string, filename: string): File => {
