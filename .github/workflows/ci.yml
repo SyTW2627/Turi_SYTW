@@ -36,11 +36,9 @@ jobs:
 
       # --- FASE 1: BUILD AUTOMATIZADO ---
       - name: 3. Instalación de dependencias
-        env:
-          CHROMEDRIVER_SKIP_DOWNLOAD: 'true'
         run: |
           cd backend && npm ci --legacy-peer-deps
-          cd ../frontend && npm ci --legacy-peer-deps
+          cd ../frontend && npm ci --legacy-peer-deps --ignore-scripts
 
       - name: 4. Verificación de tipos y Build de la aplicación
         run: |
