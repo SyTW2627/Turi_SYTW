@@ -1,7 +1,10 @@
 import type { Response } from 'express';
 import Publication from '../models/Publication.js';
 import Comment from '../models/Comment.js';
+import Mission from '../models/Mission.js';
+import { grantRewardsToUser } from '../services/xpEngine.js';
 import type { AuthRequest } from '../middlewares/authMiddleware.js';
+import User from '../models/User.js';
 
 export const getFeed = async (req: AuthRequest, res: Response): Promise<Response | void> => {
   try {
@@ -143,4 +146,109 @@ export const addComment = async (req: AuthRequest, res: Response): Promise<Respo
         console.error('Error al agregar el comentario:', error);
         return res.status(500).json({ success: false, message: 'Error interno del servidor' });
     }
+};
+
+export const createPublication = async (req: AuthRequest, res: Response): Promise<Response | void> => {
+  try {
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ success: false, message: 'No autenticado' });
+    }
+
+    const { missionId, descriptionPub, lat, lng } = req.body;
+
+    if (!missionId || typeof missionId !== 'string') {
+      return res.status(400).json({ success: false, message: 'ID de misión no válido' });
+    }
+
+
+
+    if (!descriptionPub || typeof descriptionPub !== 'string' || !descriptionPub.trim()) {
+      return res.status(400).json({ success: false, message: 'La descripción es requerida' });
+    }
+
+    const imageUrl = req.file?.path || req.body.imageUrl || ''; // Usar la URL de imagen o proporcionada la solicitud
+
+    // Verificar si la misión existe
+
+    const mission = await Mission.findById(missionId);
+    if (!mission) {
+      return res.status(404).json({ success: false, message: 'Misión no encontrada' });
+    }
+
+    let validationCoords: { type: 'Point'; coordinates: number[] };
+    if (lat && lng) {
+      validationCoords = {
+        type: 'Point',
+        coordinates: [parseFloat(lng), parseFloat(lat)]
+      };
+    } else if (mission.location) {
+      // Fallback seguro: usa la ubicación de la propia misión si no venía en la petición
+      validationCoords = mission.location;
+    } else {
+      validationCoords = {
+        type: 'Point',
+        coordinates: [0, 0]
+      };
+    }
+
+    // Crear la publicación
+
+    const user = await User.findById(userId);
+
+    if (user) {
+      // Guardamos la misión en el historial del usuario si no estaba registrada
+      if (!user.completedMissions.includes(missionId as any)) {
+        user.completedMissions.push(missionId as any);
+        await user.save();
+      }
+    }
+
+    const newPublication = await Publication.create({
+      userId,
+      missionId,
+      descriptionPub: descriptionPub.trim(),
+      imageUrl,
+      likes: [],
+      validationCoords,
+      completedAt: new Date()
+    });
+
+    await newPublication.populate([
+      { path: 'userId', select: 'username level avatarUrl' },
+      { path: 'missionId', select: 'title municipality xpReward' }
+    ]);
+
+    // Otorgar recompensas al usuario por completar la misión
+
+    const xpReward = mission.xpReward || 0;
+    const coinsReward = (mission as any).coinReward || (mission as any).coins || 0;
+    const municipality = mission.municipality;
+
+    const rewardResult = await grantRewardsToUser(userId, xpReward, coinsReward, municipality);
+
+    return res.status(201).json({
+      success: true,
+      message: 'Misión publicada en el Muro Guanche y recompensa asignada :)',
+      data: {
+        ...newPublication.toObject(),
+        likesCount: 0,
+        commentsCount: 0,
+        isLikedByMe: false
+      },
+      reward: {
+        xpAdded: rewardResult.xpAdded,
+        coinsAdded: rewardResult.coinsAdded,
+        leveledUp: rewardResult.leveledUp,
+        previousLevel: rewardResult.previousLevel,
+        newLevel: rewardResult.newLevel,
+        nextLevelXp: rewardResult.nextLevelXp,
+        rankName: rewardResult.rankName,
+        currentCoins: rewardResult.user.coins
+      }
+    });
+  } catch (error) {
+    console.error('Error al crear la publicación:', error);
+    return res.status(500).json({ success: false, message: 'Error interno del servidor' });
+  }
 };

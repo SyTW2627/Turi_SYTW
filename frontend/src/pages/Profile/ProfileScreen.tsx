@@ -57,8 +57,10 @@ export const ProfileScreen = () => {
         const data = await fetchUserProfile(currentUser);
         setProfile(data);
         setEditForm({ username: data.username, email: data.email || '' });
-        if (!isBusiness) {
-          dispatch(updateCoins(data.coins || 0));
+        const userCoins = data.coins;
+
+        if (!isBusiness && typeof userCoins === 'number') {
+          dispatch(updateCoins(userCoins));
         }
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Error al conectar con la API');

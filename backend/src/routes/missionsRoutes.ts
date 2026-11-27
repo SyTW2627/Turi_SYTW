@@ -12,7 +12,7 @@ import { authenticate, checkRole } from '../middlewares/authMiddleware.js';
 const router = Router();
 
 // Rutas públicas / usuarios
-router.get('/', getMissions);
+router.get('/', authenticate, getMissions);
 router.get('/:id', getMissionById);
 router.post('/:id/complete', completeMission);
 

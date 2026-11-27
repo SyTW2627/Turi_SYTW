@@ -1,33 +1,54 @@
 import type { Request, Response } from 'express';
 import Mission from '../models/Mission.js';
+import User from '../models/User.js';
 import '../models/Business.js';
+import type { AuthRequest } from '../middlewares/authMiddleware.js';
 
 // Obtener todas las misiones
-export const getMissions = async (req: Request, res: Response): Promise<void> => {
+export const getMissions = async (req: AuthRequest, res: Response): Promise<Response | void> => {
   try {
-    const missions = await Mission.find().populate('sponsorId', 'name');
-    res.status(200).json(missions);
+    const userId = req.user?.id;
+    let filter: any = {};
+
+    if (userId) {
+      const user = await User.findById(userId).select('completedMissions');
+      if (user && user.completedMissions && user.completedMissions.length > 0) {
+        // Excluir del mapa las misiones que ya están en la lista de completadas
+        filter._id = { $nin: user.completedMissions };
+      }
+    }
+
+    const availableMissions = await Mission.find(filter);
+    return res.status(200).json(availableMissions);
   } catch (error) {
-    console.error('Error obteniendo misiones:', error);
-    res.status(500).json({ error: 'Error interno del servidor al obtener las misiones' });
+    console.error('Error al obtener misiones:', error);
+    return res.status(500).json({ 
+      success: false, 
+      message: 'Error interno del servidor al obtener las misiones' 
+    });
   }
 };
 
 // Obtener una misión por su ID
-export const getMissionById = async (req: Request, res: Response): Promise<void> => {
+export const getMissionById = async (req: AuthRequest, res: Response): Promise<Response | void> => {
   try {
     const { id } = req.params;
-    const mission = await Mission.findById(id).populate('sponsorId', 'name');
+    const mission = await Mission.findById(id);
 
     if (!mission) {
-      res.status(404).json({ error: 'Misión no encontrada' });
-      return;
+      return res.status(404).json({ 
+        success: false, 
+        message: 'Misión no encontrada' 
+      });
     }
 
-    res.status(200).json(mission);
+    return res.status(200).json(mission);
   } catch (error) {
-    console.error('Error obteniendo la misión:', error);
-    res.status(500).json({ error: 'Error al buscar la misión' });
+    console.error('Error al obtener detalle de la misión:', error);
+    return res.status(500).json({ 
+      success: false, 
+      message: 'Error al consultar la misión especificada' 
+    });
   }
 };
 

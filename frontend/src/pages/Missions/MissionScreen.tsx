@@ -21,7 +21,11 @@ export const MissionsScreen = () => {
   useEffect(() => {
     const fetchMissions = async () => {
       try {
-        const response = await axios.get<IMission[]>('/api/missions');
+        setLoading(true);
+        const token = localStorage.getItem('token');
+        const response = await axios.get<IMission[]>('/api/missions', {
+          headers: token ? { Authorization: `Bearer ${token}` } : {}
+        });
         dispatch(setMissions(response.data));
       } catch (err) {
         console.error('Error al cargar misiones:', err);
@@ -30,13 +34,7 @@ export const MissionsScreen = () => {
         setLoading(false);
       }
     };
-
-    // Solo pedimos al backend si todavía no están cargadas en Redux
-    if (missions.length === 0) {
       fetchMissions();
-    } else {
-      setLoading(false);
-    }
   }, [dispatch, missions.length]);
 
   const getCategoryIcon = (category: string) => {

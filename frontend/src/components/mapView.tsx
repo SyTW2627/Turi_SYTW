@@ -37,7 +37,7 @@ interface Mission {
 
 export default function MapView() {
   const navigate = useNavigate();
-  const location = useLocation(); // <-- Para leer el state de la navegación
+  const location = useLocation();
   
   // Guardamos las referencias de cada marcador de Leaflet para poder abrirlos por código
   const markerRefs = useRef<{ [key: string]: L.Marker | null }>({});
@@ -55,7 +55,11 @@ export default function MapView() {
   useEffect(() => {
     const fetchMissions = async () => {
       try {
-        const response = await axios.get('/api/missions');
+        setLoading(true);
+        const token = localStorage.getItem('token');
+        const response = await axios.get('/api/missions', {
+          headers: token ? { Authorization: `Bearer ${token}` } : {}
+        });
         setMissions(response.data);
       } catch (error) {
         console.error("Error cargando misiones:", error);
