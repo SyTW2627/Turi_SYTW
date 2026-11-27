@@ -37,8 +37,8 @@ jobs:
       # --- FASE 1: BUILD AUTOMATIZADO ---
       - name: 3. Instalación de dependencias
         run: |
-          cd backend && npm ci
-          cd ../frontend && npm ci
+          cd backend && npm ci --legacy-peer-deps
+          cd ../frontend && npm ci --legacy-peer-deps
 
       - name: 4. Verificación de tipos y Build de la aplicación
         run: |
