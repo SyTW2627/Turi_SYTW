@@ -19,6 +19,8 @@ import { store, type RootState } from './store';
 import { logoutSuccess } from './store/slices/authSlice';
 
 import axios from 'axios';
+import { WelcomeScreen } from './pages/Welcome/WelcomeScreen';
+import { BusinessLayout } from './components/businessLayout';
 
 axios.defaults.withCredentials = true;
 
@@ -72,14 +74,18 @@ function App() {
     <BrowserRouter>
       <Routes>
         {/* Rutas Públicas / Autenticación (No llevan la barra inferior) */}
+        <Route path="/" element={<WelcomeScreen />} />
         <Route path="/login" element={<LoginScreen />} />
         <Route path="/registro" element={<RegisterScreen />} />
 
         {/* Rutas del Panel de Comercio */}
         <Route element={<BusinessRoute />}>
-          <Route path="/comercio" element={<BusinessDashboard />} />
-          <Route path="/comercio/validar" element={<ScanCoupon />} />
-          <Route path="/comercio/recompensas" element={<ManageRewards />} />
+          <Route element={<BusinessLayout />}>
+            <Route path="/comercio" element={<BusinessDashboard />} />
+            <Route path="/comercio/validar" element={<ScanCoupon />} />
+            <Route path="/comercio/recompensas" element={<ManageRewards />} />
+            <Route path="/comercio/perfil" element={<ProfileScreen />} />
+          </Route>
         </Route>
 
         {/* Rutas exclusivas de Administración */}
@@ -89,14 +95,13 @@ function App() {
           </Route>
         </Route>
 
-        {/* Rutas Privadas / Principales del Jugador (Envueltas en MainLayout para tener BottomNav) */}
+        {/* Rutas Privadas / Principales del Jugador */}
         <Route element={<PrivateRoute />}>
           <Route element={<MainLayout />}>
-            <Route path="/" element={<MapView />} />
+            <Route path="/mapa" element={<MapView />} />
             <Route path="/perfil" element={<ProfileScreen />} />
             <Route path="/perfil/:id" element={<UserProfileScreen />} />
             <Route path="/mision/:id" element={<MissionCamera />} />
-
             <Route path="/misiones" element={<MissionsScreen />} />
             <Route path="/tienda" element={<TiendaScreen />} />
             <Route path="/monedero" element={<MonederoScreen />} />
@@ -104,7 +109,7 @@ function App() {
           </Route>
         </Route>
 
-        {/* Ruta comodín: Si el usuario escribe una URL que no existe, lo mandamos al mapa */}
+        {/* Ruta comodín */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
