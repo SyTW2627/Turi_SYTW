@@ -26,7 +26,7 @@ export default function LoginScreen() {
       if (user.role === 'business') {
         navigate('/comercio', { replace: true });
       } else {
-        navigate('/mapa', { replace: true });
+        navigate('/comunidad', { replace: true });
       }
     } catch {
       alert('Error al iniciar sesión. Por favor, verifica tus credenciales.');

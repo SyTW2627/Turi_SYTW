@@ -43,7 +43,7 @@ export default function MainLayout() {
         <div className="max-w-5xl mx-auto flex items-center justify-between gap-4">
           {/* Logo */}
           <Link
-            to="/mapa"
+            to="/comunidad"
             className="flex items-center gap-2 text-slate-900 font-extrabold text-base sm:text-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 rounded-lg"
           >
             <div className="bg-emerald-600 text-white p-1.5 rounded-lg">

@@ -56,7 +56,7 @@ export const WelcomeScreen = () => {
   const [requestSubmitted, setRequestSubmitted] = useState(false);
   const [businessForm, setBusinessForm] = useState<IBusinessRequestForm>(INITIAL_BUSINESS_FORM);
 
-  const appDestination = role === 'business' ? '/comercio' : '/mapa';
+  const appDestination = role === 'business' ? '/comercio' : '/comunidad';
 
   const handleCloseModal = () => {
     setShowBusinessModal(false);
