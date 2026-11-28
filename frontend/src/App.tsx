@@ -14,6 +14,7 @@ import { BusinessDashboard } from './pages/Business/BusinessDashboard';
 import { AdminMissionsScreen } from './pages/Admin/AdminMissionsScreen';
 import { SocialFeed } from './pages/Social/SocialFeed';
 import { UserProfileScreen } from './pages/Profile/UserProfileScreen';
+import { LeaderboardScreen } from './pages/Ranking/LeaderboardScreen';
 import { useSelector } from 'react-redux';
 import { store, type RootState } from './store';
 import { logoutSuccess } from './store/slices/authSlice';
@@ -33,7 +34,6 @@ axios.interceptors.response.use(
   }
 );
 
-
 const PrivateRoute = () => {
   const isAuthenticated = useSelector((state: RootState) => state.auth.isAuthenticated);
   return isAuthenticated ? <Outlet /> : <Navigate to="/login" replace />;
@@ -47,7 +47,7 @@ const BusinessRoute = () => {
   }
 
   if (role !== 'business' && role !== 'admin') {
-    return <Navigate to="/" replace />;
+    return <Navigate to="/comunidad" replace />;
   }
 
   return <Outlet />;
@@ -61,7 +61,7 @@ const AdminRoute = () => {
   }
 
   if (role !== 'admin') {
-    return <Navigate to="/" replace />;
+    return <Navigate to={role === 'business' ? '/comercio' : '/comunidad'} replace />;
   }
 
   return <Outlet />;
@@ -96,11 +96,11 @@ function App() {
             <Route path="/perfil" element={<ProfileScreen />} />
             <Route path="/perfil/:id" element={<UserProfileScreen />} />
             <Route path="/mision/:id" element={<MissionCamera />} />
-
             <Route path="/misiones" element={<MissionsScreen />} />
             <Route path="/tienda" element={<TiendaScreen />} />
             <Route path="/monedero" element={<MonederoScreen />} />
             <Route path="/comunidad" element={<SocialFeed />} />
+            <Route path="/ranking" element={<LeaderboardScreen />} />
           </Route>
         </Route>
 
