@@ -13,19 +13,23 @@ export default function LoginScreen() {
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const response = await axios.post('/api/auth/login', { email, password }, {withCredentials: true});
-      
-      // Guardar información inofensive para la UI en el localStorage
-      dispatch(loginSuccess({ 
-        userId: response.data.user.id || response.data.user._id,
-        role: response.data.user.role
+      const response = await axios.post('/api/auth/login', { email, password }, { withCredentials: true });
+      const { user } = response.data;
+
+      dispatch(loginSuccess({
+        userId: user.id || user._id,
+        role: user.role,
       }));
 
-      dispatch(updateCoins(response.data.user.coins || 0)); // Actualiza el estado de monedas en Redux
+      dispatch(updateCoins(user.coins || 0));
 
-      navigate('/');
-    } catch (error) {
-        alert('Error al iniciar sesión. Por favor, verifica tus credenciales.');
+      if (user.role === 'business') {
+        navigate('/comercio', { replace: true });
+      } else {
+        navigate('/mapa', { replace: true });
+      }
+    } catch {
+      alert('Error al iniciar sesión. Por favor, verifica tus credenciales.');
     }
   };
 
