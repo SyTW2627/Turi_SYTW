@@ -6,7 +6,7 @@ import Coupon from '../models/Coupon.js';
 // 1. Crear una nueva recompensa (Tienda)
 export const createReward = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    const { title, description, costInCoins, stock, businessId } = req.body;
+    const { title, description, costInCoins, stock, businessId, category } = req.body;
 
     if (!title || !costInCoins || stock === undefined) {
       res.status(400).json({ success: false, message: 'Faltan campos obligatorios' });
@@ -14,11 +14,12 @@ export const createReward = async (req: AuthRequest, res: Response): Promise<voi
     }
 
     const newReward = await Reward.create({
-      businessId: businessId || req.user?.id, // ID del negocio o del admin
+      businessId: businessId || req.user?.id,
       title,
       description,
       costInCoins,
       stock,
+      category: category || 'Gastronomía',
       isActive: true
     });
 
@@ -28,6 +29,7 @@ export const createReward = async (req: AuthRequest, res: Response): Promise<voi
       data: newReward
     });
   } catch (error) {
+    console.error('Error en createReward:', error);
     res.status(500).json({ success: false, message: 'Error al crear la recompensa', error });
   }
 };
@@ -46,7 +48,7 @@ export const getAllRewardsAdmin = async (req: AuthRequest, res: Response): Promi
 export const updateReward = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
-    const updatedReward = await Reward.findByIdAndUpdate(id, req.body, { new: true });
+    const updatedReward = await Reward.findByIdAndUpdate(id, req.body, { returnDocument: 'after' });
 
     if (!updatedReward) {
       res.status(404).json({ success: false, message: 'Recompensa no encontrada' });
@@ -81,9 +83,9 @@ export const validateCoupon = async (req: AuthRequest, res: Response): Promise<v
     }
 
     if (coupon.status !== 'Activo') {
-      res.status(400).json({ 
-        success: false, 
-        message: `El cupón ya no es válido. Estado actual: ${coupon.status}` 
+      res.status(400).json({
+        success: false,
+        message: `El cupón ya no es válido. Estado actual: ${coupon.status}`
       });
       return;
     }

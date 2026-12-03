@@ -21,9 +21,7 @@ export const BusinessDashboard: React.FC = () => {
     const fetchDashboardStats = async () => {
       try {
         // Obtenemos las recompensas para calcular métricas rápidas
-        const rewardsRes = await axios.get('http://localhost:3000/api/admin/rewards', {
-          withCredentials: true
-        });
+        const rewardsRes = await axios.get('/api/admin/rewards');
 
         const rewards = rewardsRes.data.data || [];
         const activeRewardsCount = rewards.filter((r: any) => r.isActive).length;

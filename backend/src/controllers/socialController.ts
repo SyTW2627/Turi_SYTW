@@ -81,14 +81,14 @@ export const LikeSystem = async (req: AuthRequest, res: Response): Promise<Respo
       updatedPublication = await Publication.findByIdAndUpdate(
         publicationId,
         { $pull: { likes: userId } },
-        { new: true }
+        { returnDocument: 'after' }
       );
     } else {
       // Si no le dio like, lo agregamos
       updatedPublication = await Publication.findByIdAndUpdate(
         publicationId,
         { $addToSet: { likes: userId } },
-        { new: true }
+        { returnDocument: 'after' }
       );
     }
 
@@ -106,46 +106,46 @@ export const LikeSystem = async (req: AuthRequest, res: Response): Promise<Respo
 };
 
 export const getComments = async (req: AuthRequest, res: Response): Promise<Response | void> => {
-    try {
-        const { id: publicationId } = req.params;
-        if (!publicationId || typeof publicationId !== 'string') {
-            return res.status(400).json({ success: false, message: 'ID de publicación inválido' });
-        }
-        const comments = await Comment.find({ publicationId })
-            .populate('userId', 'username level avatarUrl')
-            .sort({ postedAt: 1 });  // Ordenar por fecha de publicación
-        return res.status(200).json({ success: true, data: comments });
-    } catch (error) {
-        console.error('Error al obtener los comentarios:', error);
-        return res.status(500).json({ success: false, message: 'Error interno del servidor' });
+  try {
+    const { id: publicationId } = req.params;
+    if (!publicationId || typeof publicationId !== 'string') {
+      return res.status(400).json({ success: false, message: 'ID de publicación inválido' });
     }
+    const comments = await Comment.find({ publicationId })
+      .populate('userId', 'username level avatarUrl')
+      .sort({ postedAt: 1 });  // Ordenar por fecha de publicación
+    return res.status(200).json({ success: true, data: comments });
+  } catch (error) {
+    console.error('Error al obtener los comentarios:', error);
+    return res.status(500).json({ success: false, message: 'Error interno del servidor' });
+  }
 };
 
 export const addComment = async (req: AuthRequest, res: Response): Promise<Response | void> => {
-    try {
-        const userId = req.user?.id;
-        const { id: publicationId } = req.params;
-        const { text } = req.body;
+  try {
+    const userId = req.user?.id;
+    const { id: publicationId } = req.params;
+    const { text } = req.body;
 
-        if (!userId || typeof publicationId !== 'string' ) {
-            return res.status(401).json({ success: false, message: 'No autenticado' });
-        }
-        if (!text || !text.trim()) {
-            return res.status(400).json({ success: false, message: 'El contenido del comentario no puede estar vacío' });
-        }
-        const newComment = await Comment.create({
-            userId,
-            publicationId,
-            text: text.trim(),
-            postedAt: new Date()
-        });
-        const populatedComment = await newComment.populate('userId', 'username level avatarUrl');
-
-        return res.status(201).json({ success: true, message: 'Comentario agregado correctamente', data: populatedComment });
-    } catch (error) {
-        console.error('Error al agregar el comentario:', error);
-        return res.status(500).json({ success: false, message: 'Error interno del servidor' });
+    if (!userId || typeof publicationId !== 'string') {
+      return res.status(401).json({ success: false, message: 'No autenticado' });
     }
+    if (!text || !text.trim()) {
+      return res.status(400).json({ success: false, message: 'El contenido del comentario no puede estar vacío' });
+    }
+    const newComment = await Comment.create({
+      userId,
+      publicationId,
+      text: text.trim(),
+      postedAt: new Date()
+    });
+    const populatedComment = await newComment.populate('userId', 'username level avatarUrl');
+
+    return res.status(201).json({ success: true, message: 'Comentario agregado correctamente', data: populatedComment });
+  } catch (error) {
+    console.error('Error al agregar el comentario:', error);
+    return res.status(500).json({ success: false, message: 'Error interno del servidor' });
+  }
 };
 
 export const createPublication = async (req: AuthRequest, res: Response): Promise<Response | void> => {
