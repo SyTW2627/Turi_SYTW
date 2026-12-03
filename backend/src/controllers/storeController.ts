@@ -26,7 +26,7 @@ export const redeemReward = async (req: AuthRequest, res: Response): Promise<Res
     const updatedUser = await User.findOneAndUpdate(
       { _id: userId, coins: { $gte: reward.costInCoins } },
       { $inc: { coins: -reward.costInCoins } },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!updatedUser) {

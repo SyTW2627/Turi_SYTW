@@ -18,9 +18,7 @@ export const ManageRewards: React.FC = () => {
 
   const fetchRewards = async () => {
     try {
-      const res = await axios.get('http://localhost:3000/api/admin/rewards', {
-        withCredentials: true
-      });
+      const res = await axios.get('/api/admin/rewards');
       setRewards(res.data.data);
     } catch (err) {
       console.error('Error al cargar ofertas:', err);
@@ -34,9 +32,7 @@ export const ManageRewards: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await axios.post('http://localhost:3000/api/admin/rewards', formData, {
-        withCredentials: true
-      });
+      await axios.post('/api/admin/rewards', formData);
       setShowModal(false);
       setFormData({ title: '', description: '', costInCoins: 50, stock: 10 });
       fetchRewards();
