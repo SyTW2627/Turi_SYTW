@@ -14,7 +14,7 @@ const router = Router();
 // Rutas públicas / usuarios
 router.get('/', authenticate, getMissions);
 router.get('/:id', getMissionById);
-router.post('/:id/complete', completeMission);
+router.post('/:id/complete', authenticate, completeMission);
 
 // Rutas protegidas (Solo Admin)
 router.post('/', authenticate, checkRole(['admin']), createMission);

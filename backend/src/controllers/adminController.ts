@@ -1,5 +1,6 @@
 import type { Response } from 'express';
 import type { AuthRequest } from '../middlewares/authMiddleware.js';
+import mongoose from 'mongoose';
 import Reward from '../models/Reward.js';
 import Coupon from '../models/Coupon.js';
 
@@ -48,7 +49,13 @@ export const getAllRewardsAdmin = async (req: AuthRequest, res: Response): Promi
 export const updateReward = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
-    const updatedReward = await Reward.findByIdAndUpdate(id, req.body, { returnDocument: 'after' });
+    // Solo estos campos se pueden editar (mismo patrón que createReward)
+    const { title, description, costInCoins, stock, isActive, category } = req.body;
+    const updatedReward = await Reward.findByIdAndUpdate(
+      id,
+      { title, description, costInCoins, stock, isActive, category },
+      { returnDocument: 'after', runValidators: true }
+    );
 
     if (!updatedReward) {
       res.status(404).json({ success: false, message: 'Recompensa no encontrada' });
@@ -61,6 +68,10 @@ export const updateReward = async (req: AuthRequest, res: Response): Promise<voi
       data: updatedReward
     });
   } catch (error) {
+    if (error instanceof mongoose.Error.ValidationError) {
+      res.status(400).json({ success: false, message: 'Datos de la recompensa no válidos' });
+      return;
+    }
     res.status(500).json({ success: false, message: 'Error al actualizar la recompensa', error });
   }
 };

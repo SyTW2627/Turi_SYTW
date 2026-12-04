@@ -1,6 +1,7 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
+import '../helpers/auth.js';
 import { authenticate, checkRole, type AuthRequest } from '../../src/middlewares/authMiddleware.js';
 
 const mockResponse = () => {
@@ -11,6 +12,23 @@ const mockResponse = () => {
 };
 
 describe('authMiddleware (Unit)', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('authenticate usa el JWT_SECRET vigente en la petición, no el del momento de importar', () => {
+    // Reproduce el caso real: dotenv carga el .env después de importar el middleware
+    vi.stubEnv('JWT_SECRET', 'secreto_cargado_tarde');
+    const token = jwt.sign({ id: 'u1', role: 'tourist' }, 'secreto_cargado_tarde');
+    const req = { cookies: { token } } as unknown as AuthRequest;
+    const res = mockResponse();
+    const next = vi.fn() as NextFunction;
+
+    authenticate(req, res, next);
+
+    expect(next).toHaveBeenCalled();
+  });
+
   it('authenticate debe devolver 401 si no hay cookie token', () => {
     const req = { cookies: {} } as unknown as AuthRequest;
     const res = mockResponse();
@@ -25,7 +43,7 @@ describe('authMiddleware (Unit)', () => {
   it('authenticate debe rellenar req.user y llamar a next() con un token válido', () => {
     const token = jwt.sign(
       { id: 'u1', role: 'admin' },
-      process.env.JWT_SECRET || 'default_secret_key'
+      process.env.JWT_SECRET as string
     );
     const req = { cookies: { token } } as unknown as AuthRequest;
     const res = mockResponse();

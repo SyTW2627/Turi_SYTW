@@ -62,7 +62,7 @@ export default function MissionCamera() {
       } catch (error) {
         console.error('Error cargando la misión:', error);
         alert('No se pudo cargar la misión');
-        navigate('/'); // Devuelve al mapa si hay error
+        navigate('/mapa'); // Devuelve al mapa si hay error
       } finally {
         setLoading(false);
       }
@@ -196,7 +196,7 @@ export default function MissionCamera() {
     <div className="h-[100dvh] w-full bg-slate-950 flex flex-col relative overflow-hidden text-white z-50 font-sans">
       {/* Top Header */}
       <div className="absolute top-0 w-full p-6 flex items-center justify-between z-10 bg-gradient-to-b from-black/80 via-black/40 to-transparent">
-        <button onClick={() => navigate('/')} className="bg-white/20 p-2 rounded-full backdrop-blur-md hover:bg-white/30 transition-colors">
+        <button onClick={() => navigate('/mapa')} aria-label="Volver al mapa" className="bg-white/20 p-2 rounded-full backdrop-blur-md hover:bg-white/30 transition-colors">
           <X size={24} />
         </button>
         <div className="text-center">

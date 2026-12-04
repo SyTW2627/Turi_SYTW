@@ -127,7 +127,7 @@ export const MissionsScreen = () => {
           filteredMissions.map((mission) => (
             <div
               key={mission._id}
-              onClick={() => navigate('/', { state: { openMissionId: mission._id } })}
+              onClick={() => navigate('/mapa', { state: { openMissionId: mission._id } })}
               className="bg-white p-4 rounded-3xl shadow-[0_2px_10px_rgba(0,0,0,0.03)] border border-transparent hover:border-slate-100 flex gap-4 cursor-pointer active:scale-[0.98] transition-all"
             >
               {/* Icono de Categoría */}

@@ -1,7 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
-
-const JWT_SECRET = process.env.JWT_SECRET || 'default_secret_key';
+import { getJwtSecret } from '../config/env.js';
 
 export interface AuthRequest extends Request {
   user?: {
@@ -18,8 +17,11 @@ export const authenticate = (req: AuthRequest, res: Response, next: NextFunction
     return;
   }
 
+  // Fuera del try: si falta el secreto es un error de configuración (500), no un token inválido
+  const secret = getJwtSecret();
+
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as { id: string; role: string };
+    const decoded = jwt.verify(token, secret) as { id: string; role: string };
     req.user = { id: decoded.id, role: decoded.role };
     next();
   } catch (error) {
