@@ -9,7 +9,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test:unit": "vitest run tests/unit",
-    "test:e2e": "vitest run tests/e2e"
+    "test:e2e": "vitest run tests/e2e --no-file-parallelism"
   },
   "dependencies": {
     "@reduxjs/toolkit": "^2.14.0",

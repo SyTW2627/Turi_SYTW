@@ -1,40 +1,19 @@
 // @vitest-environment node
 import { describe, it, beforeAll, beforeEach, afterAll, expect } from 'vitest';
-import { Builder, By, until, WebDriver } from 'selenium-webdriver';
-import chrome from 'selenium-webdriver/chrome';
-// @ts-expect-error chromedriver no incluye tipos de TS
-import chromedriver from 'chromedriver';
+import { By, until, WebDriver } from 'selenium-webdriver';
+import { BASE_URL, createDriver, clearSession } from './seleniumHelper';
 
-const BASE_URL = 'https://localhost:5173';
 const TEST_TITLE = 'Misión E2E Selenium';
 
 describe('E2E: CRUD de Misiones y Control de Acceso', () => {
   let driver: WebDriver;
 
   beforeAll(async () => {
-    const options = new chrome.Options();
-    options.addArguments(
-      '--ignore-certificate-errors',
-      '--no-sandbox',
-      '--disable-dev-shm-usage',
-      '--disable-gpu',
-      '--headless=new',
-      '--window-size=1280,1080'
-    );
-
-    const service = new chrome.ServiceBuilder(chromedriver.path);
-
-    driver = await new Builder()
-      .forBrowser('chrome')
-      .setChromeOptions(options)
-      .setChromeService(service)
-      .build();
+    driver = await createDriver();
   }, 30000);
 
   beforeEach(async () => {
-    await driver.get(BASE_URL);
-    await driver.manage().deleteAllCookies();
-    await driver.executeScript('window.localStorage.clear(); window.sessionStorage.clear();');
+    await clearSession(driver);
   });
 
   afterAll(async () => {

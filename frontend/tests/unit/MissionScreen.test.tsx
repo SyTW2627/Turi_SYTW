@@ -1,8 +1,9 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import { MemoryRouter } from 'react-router-dom';
+import axios from 'axios';
 import missionsReducer, { type IMission } from '../../src/store/slices/missionsSlice';
 import { MissionsScreen } from '../../src/pages/Missions/MissionScreen';
 
@@ -41,14 +42,21 @@ const renderWithRole = (role: string) => {
 };
 
 describe('MissionsScreen (Unit)', () => {
-  it('NO debe mostrar el botón "Gestionar Misiones" a un usuario normal', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // El componente siempre recarga las misiones del servidor al montarse
+    vi.mocked(axios.get).mockResolvedValue({ data: [mockMission] });
+  });
+
+  it('NO debe mostrar el botón "Gestionar Misiones" a un usuario normal', async () => {
     renderWithRole('user');
-    expect(screen.getByText('Sendero de Anaga')).toBeInTheDocument();
+    // findBy espera a que termine la carga
+    expect(await screen.findByText('Sendero de Anaga')).toBeInTheDocument();
     expect(screen.queryByText('Gestionar Misiones')).not.toBeInTheDocument();
   });
 
-  it('SÍ debe mostrar el botón "Gestionar Misiones" a un admin', () => {
+  it('SÍ debe mostrar el botón "Gestionar Misiones" a un admin', async () => {
     renderWithRole('admin');
-    expect(screen.getByText('Gestionar Misiones')).toBeInTheDocument();
+    expect(await screen.findByText('Gestionar Misiones')).toBeInTheDocument();
   });
 });

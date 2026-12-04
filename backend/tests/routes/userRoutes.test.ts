@@ -8,8 +8,9 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import userRoutes from '../../src/routes/userRoutes.js';
 import User from '../../src/models/User.js';
 import '../../src/models/Badge.js';
+import '../helpers/auth.js';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'default_secret_key';
+const JWT_SECRET = process.env.JWT_SECRET as string;
 
 const app = express();
 app.use(express.json());

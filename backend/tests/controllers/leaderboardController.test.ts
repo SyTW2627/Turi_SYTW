@@ -164,9 +164,9 @@ describe('Unit: leaderboardController', () => {
       await getLeaderboard(req, res);
 
       expect(res.status).toHaveBeenCalledWith(500);
+      // No debe filtrar el error interno al cliente
       expect(res.json).toHaveBeenCalledWith({
         message: 'Error al obtener la clasificación',
-        error: dbError,
       });
     });
   });
@@ -264,9 +264,9 @@ describe('Unit: leaderboardController', () => {
       await getMyRank(req, res);
 
       expect(res.status).toHaveBeenCalledWith(500);
+      // No debe filtrar el error interno al cliente
       expect(res.json).toHaveBeenCalledWith({
         message: 'Error al calcular tu posición',
-        error: dbError,
       });
     });
   });

@@ -77,6 +77,75 @@ jobs:
       - name: Build (tsc + vite)
         run: npm run build
 
-      # Solo tests unitarios: los e2e (Selenium) requieren la app levantada
+      # Solo tests unitarios: los e2e van en su propio job (necesitan la app levantada)
       - name: Tests unitarios (Vitest)
         run: npm run test:unit
+
+  e2e:
+    name: E2E (Selenium + Chrome)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # MongoDB real: los e2e usan la app completa, no la base de datos en memoria
+    services:
+      mongodb:
+        image: mongo:7.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 })'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    # Valores solo de prueba: la base de datos es temporal y se destruye al terminar el job
+    env:
+      MONGODB_URI: mongodb://localhost:27017/turi_e2e
+      JWT_SECRET: test_secret_key_ci
+
+    steps:
+      - name: Clonar el repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      - name: Instalar dependencias del backend
+        working-directory: backend
+        run: npm ci --legacy-peer-deps
+
+      - name: Instalar dependencias del frontend
+        working-directory: frontend
+        run: npm ci --legacy-peer-deps --ignore-scripts
+
+      # Crea los usuarios, misiones y publicaciones que usan los tests
+      - name: Cargar datos de prueba (seed)
+        working-directory: backend
+        run: npx tsx src/seed.ts
+
+      - name: Arrancar backend y frontend en segundo plano
+        run: |
+          (cd backend && nohup npx tsx src/index.ts > ../backend.log 2>&1 &)
+          (cd frontend && nohup npm run dev > ../frontend.log 2>&1 &)
+
+      - name: Esperar a que backend y frontend respondan
+        run: |
+          timeout 60 bash -c 'until curl -sf http://localhost:3000/prueba > /dev/null; do sleep 1; done'
+          timeout 60 bash -c 'until curl -skf https://localhost:5173/ > /dev/null; do sleep 1; done'
+
+      # Chrome ya viene instalado en el runner; Selenium Manager descarga el chromedriver que corresponde
+      - name: Tests end-to-end (Selenium)
+        working-directory: frontend
+        run: npm run test:e2e
+
+      - name: Mostrar logs del backend y frontend
+        if: failure()
+        run: |
+          echo "::group::backend.log"; cat backend.log; echo "::endgroup::"
+          echo "::group::frontend.log"; cat frontend.log; echo "::endgroup::"

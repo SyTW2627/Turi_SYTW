@@ -43,8 +43,16 @@ const UserSchema: Schema = new Schema({
     default: 'tourist'
   },
   completedMissions: [{ type: Schema.Types.ObjectId, ref: 'Mission' }]
-}, { 
-  timestamps: true 
+}, {
+  timestamps: true,
+  // El hash de la contraseña nunca debe salir en una respuesta JSON
+  toJSON: {
+    transform: (_doc, ret) => {
+      // Devuelve una copia sin el hash (delete no está permitido sobre un campo obligatorio)
+      const { passwordHash: _passwordHash, ...safeUser } = ret;
+      return safeUser;
+    }
+  }
 });
 
 export default mongoose.model<IUser>('User', UserSchema);
