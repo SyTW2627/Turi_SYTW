@@ -1,7 +1,5 @@
 import { Builder, By, until, WebDriver } from 'selenium-webdriver';
 import chrome from 'selenium-webdriver/chrome';
-// @ts-expect-error chromedriver no incluye tipos de TS
-import chromedriver from 'chromedriver';
 
 export const BASE_URL = 'https://localhost:5173';
 
@@ -16,13 +14,17 @@ export async function createDriver(): Promise<WebDriver> {
     '--window-size=1280,1080'
   );
 
-  const service = new chrome.ServiceBuilder(chromedriver.path);
+  const builder = new Builder().forBrowser('chrome').setChromeOptions(options);
 
-  return new Builder()
-    .forBrowser('chrome')
-    .setChromeOptions(options)
-    .setChromeService(service)
-    .build();
+  // CHROMEDRIVER_PATH permite usar un driver concreto (p. ej. el de Chromium snap:
+  // /snap/bin/chromium.chromedriver). Sin ella, Selenium Manager descarga el que
+  // coincide con el navegador instalado.
+  const driverPath = process.env.CHROMEDRIVER_PATH;
+  if (driverPath) {
+    builder.setChromeService(new chrome.ServiceBuilder(driverPath));
+  }
+
+  return builder.build();
 }
 
 export async function clearSession(driver: WebDriver): Promise<void> {

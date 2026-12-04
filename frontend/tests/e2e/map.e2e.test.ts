@@ -45,6 +45,8 @@ describe('E2E: Mapa Interactivo de Misiones', () => {
       until.elementLocated(By.xpath("//div[contains(@class, 'leaflet-popup-content')]//button[contains(text(), 'Ver Misión')]")),
       5000
     );
+    // El popup de Leaflet aparece con un fundido: esperar a que sea visible, no solo a que exista
+    await driver.wait(until.elementIsVisible(viewMissionBtn), 5000);
     expect(await viewMissionBtn.isDisplayed()).toBe(true);
 
     // 5. Pulsar "Ver Misión" y verificar navegación a /mision/:id
