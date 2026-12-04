@@ -1,4 +1,4 @@
-name: CI Pipeline - Development Branch
+name: CI
 
 on:
   push:
@@ -6,54 +6,77 @@ on:
   pull_request:
     branches: [ dev, CI ]
 
-jobs:
-  build-and-test:
-    runs-on: ubuntu-latest
+permissions:
+  contents: read
 
-    services:
-      mongodb:
-        image: mongo:6.0
-        ports:
-          - 27017:27017
-        options: >-
-          --health-cmd "mongosh --eval 'db.runCommand({ping:1})'"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
+# Cancela ejecuciones anteriores de la misma rama si llega un push nuevo
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (tipos + tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
 
     steps:
-      - name: 1. Clonar el repositorio
+      - name: Clonar el repositorio
         uses: actions/checkout@v4
 
-      - name: 2. Configurar Node.js
+      - name: Configurar Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
-          cache: 'npm'
-          cache-dependency-path: |
-            backend/package-lock.json
-            frontend/package-lock.json
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
 
-      # --- FASE 1: BUILD AUTOMATIZADO ---
-      - name: 3. Instalación de dependencias
-        run: |
-          cd backend && npm ci --legacy-peer-deps
-          cd ../frontend && npm ci --legacy-peer-deps --ignore-scripts
+      # Los tests usan mongodb-memory-server, que descarga el binario de mongod
+      - name: Cache del binario de MongoDB
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('backend/package-lock.json') }}
 
-      - name: 4. Verificación de tipos y Build de la aplicación
-        run: |
-          cd backend && npx tsc --noEmit
-          cd ../frontend && npm run build
+      - name: Instalar dependencias
+        run: npm ci --legacy-peer-deps
 
-      # --- FASE 2: TESTS UNITARIOS E INTEGRACIÓN (VITEST) ---
-      - name: 5. Tests Unitarios e Integración Backend (Vitest)
+      - name: Verificación de tipos
+        run: npx tsc --noEmit
+
+      # Equivale a `npm test` sin env-cmd (test.env no está en el repositorio)
+      - name: Tests unitarios e integración (Vitest)
         env:
-          PORT: 5000
-          MONGO_URI: mongodb://localhost:27017/turi_test
           JWT_SECRET: test_secret_key_ci
-        run: |
-          cd backend && npx vitest run
+        run: npx vitest run --no-file-parallelism
 
-      - name: 6. Tests Unitarios Frontend (Vitest)
-        run: |
-          cd frontend && npx vitest run
+  frontend:
+    name: Frontend (build + tests unitarios)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Clonar el repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # --ignore-scripts evita descargar chromedriver (solo lo necesitan los tests e2e)
+      - name: Instalar dependencias
+        run: npm ci --legacy-peer-deps --ignore-scripts
+
+      - name: Build (tsc + vite)
+        run: npm run build
+
+      # Solo tests unitarios: los e2e (Selenium) requieren la app levantada
+      - name: Tests unitarios (Vitest)
+        run: npm run test:unit
