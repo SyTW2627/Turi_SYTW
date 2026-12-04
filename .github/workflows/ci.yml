@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches: [ dev, CI ]
+  pull_request:
+    branches: [ dev, CI ]
+
+permissions:
+  contents: read
+
+# Cancela ejecuciones anteriores de la misma rama si llega un push nuevo
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (tipos + tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Clonar el repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      # Los tests usan mongodb-memory-server, que descarga el binario de mongod
+      - name: Cache del binario de MongoDB
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('backend/package-lock.json') }}
+
+      - name: Instalar dependencias
+        run: npm ci --legacy-peer-deps
+
+      - name: Verificación de tipos
+        run: npx tsc --noEmit
+
+      # Equivale a `npm test` sin env-cmd (test.env no está en el repositorio)
+      - name: Tests unitarios e integración (Vitest)
+        env:
+          JWT_SECRET: test_secret_key_ci
+        run: npx vitest run --no-file-parallelism
+
+  frontend:
+    name: Frontend (build + tests unitarios)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Clonar el repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # --ignore-scripts evita descargar chromedriver (solo lo necesitan los tests e2e)
+      - name: Instalar dependencias
+        run: npm ci --legacy-peer-deps --ignore-scripts
+
+      - name: Build (tsc + vite)
+        run: npm run build
+
+      # Solo tests unitarios: los e2e (Selenium) requieren la app levantada
+      - name: Tests unitarios (Vitest)
+        run: npm run test:unit

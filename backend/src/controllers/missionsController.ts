@@ -13,18 +13,16 @@ export const getMissions = async (req: AuthRequest, res: Response): Promise<Resp
     if (userId) {
       const user = await User.findById(userId).select('completedMissions');
       if (user && user.completedMissions && user.completedMissions.length > 0) {
-        // Excluir del mapa las misiones que ya están en la lista de completadas
         filter._id = { $nin: user.completedMissions };
       }
     }
 
-    const availableMissions = await Mission.find(filter);
+    const availableMissions = await Mission.find(filter).populate('sponsorId');
     return res.status(200).json(availableMissions);
   } catch (error) {
     console.error('Error al obtener misiones:', error);
     return res.status(500).json({ 
-      success: false, 
-      message: 'Error interno del servidor al obtener las misiones' 
+      error: 'Error interno del servidor al obtener las misiones' 
     });
   }
 };
@@ -33,25 +31,20 @@ export const getMissions = async (req: AuthRequest, res: Response): Promise<Resp
 export const getMissionById = async (req: AuthRequest, res: Response): Promise<Response | void> => {
   try {
     const { id } = req.params;
-    const mission = await Mission.findById(id);
+    const mission = await Mission.findById(id).populate('sponsorId');
 
     if (!mission) {
-      return res.status(404).json({ 
-        success: false, 
-        message: 'Misión no encontrada' 
-      });
+      return res.status(404).json({ error: 'Misión no encontrada' });
     }
 
     return res.status(200).json(mission);
   } catch (error) {
     console.error('Error al obtener detalle de la misión:', error);
     return res.status(500).json({ 
-      success: false, 
-      message: 'Error al consultar la misión especificada' 
+      error: 'Error al consultar la misión especificada' 
     });
   }
 };
-
 // Crear una nueva misión (Solo Admin)
 export const createMission = async (req: Request, res: Response): Promise<void> => {
   try {
