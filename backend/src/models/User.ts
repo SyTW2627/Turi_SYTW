@@ -14,6 +14,8 @@ export interface IUser extends Document {
   createdAt: Date;
   updatedAt: Date;
   role: 'tourist' | 'admin' | 'business';
+  businessId?: mongoose.Types.ObjectId;
+  completedMissions: mongoose.Types.ObjectId[];
 }
 
 const UserSchema: Schema = new Schema({
@@ -40,9 +42,17 @@ const UserSchema: Schema = new Schema({
     type: String,
     enum: ['tourist', 'admin', 'business'],
     default: 'tourist'
+  },
+  businessId: { type: Schema.Types.ObjectId, ref: 'Business' },
+  completedMissions: [{ type: Schema.Types.ObjectId, ref: 'Mission' }]
+}, {
+  timestamps: true,
+  toJSON: {
+    transform: (_doc, ret) => {
+      const { passwordHash: _passwordHash, ...safeUser } = ret;
+      return safeUser;
+    }
   }
-}, { 
-  timestamps: true 
 });
 
 export default mongoose.model<IUser>('User', UserSchema);
