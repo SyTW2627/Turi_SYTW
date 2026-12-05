@@ -42,8 +42,27 @@ describe('E2E: Registro de Usuarios', () => {
     expect(await driver.getCurrentUrl()).toContain('/login');
   }, 20000);
 
-  it('debe mostrar una alerta si las contraseñas no coinciden', async () => {
-    await driver.get(`${BASE_URL}/registro`);  await driver.wait(until.elementLocated(By.css('input[name="username"]')), 5000).sendKeys('UsuarioTest'); await driver.findElement(By.css('input[name="email"]')).sendKeys('nuevo_test@ejemplo.com'); await driver.findElement(By.css('input[name="password"]')).sendKeys('123456'); await driver.findElement(By.css('input[name="confirmPassword"]')).sendKeys('654321'); await driver.findElement(By.css('button[type="submit"]')).click();  await driver.wait(until.alertIsPresent(), 5000); const alert = await driver.switchTo().alert(); const alertText = await alert.getText(); await alert.accept();  expect(alertText).toBe('Las contraseñas no coinciden'); expect(await driver.getCurrentUrl()).toContain('/registro'); }, 20000);  it('debe mostrar error del backend al intentar registrar un email ya existente', async () => { await driver.get(`${BASE_URL}/registro`);
+  it('debe marcar el campo si las contraseñas no coinciden', async () => {
+    await driver.get(`${BASE_URL}/registro`);
+
+    await driver.wait(until.elementLocated(By.css('input[name="username"]')), 5000).sendKeys('UsuarioTest');
+    await driver.findElement(By.css('input[name="email"]')).sendKeys('nuevo_test@ejemplo.com');
+    await driver.findElement(By.css('input[name="password"]')).sendKeys('123456');
+    await driver.findElement(By.css('input[name="confirmPassword"]')).sendKeys('654321');
+    await driver.findElement(By.css('button[type="submit"]')).click();
+
+    const fieldError = await driver.wait(
+      until.elementLocated(By.xpath("//*[contains(text(), 'Las contraseñas no coinciden')]")),
+      5000
+    );
+    expect(await fieldError.getText()).toBe('Las contraseñas no coinciden');
+    const confirmInput = await driver.findElement(By.css('input[name="confirmPassword"]'));
+    expect(await confirmInput.getAttribute('aria-invalid')).toBe('true');
+    expect(await driver.getCurrentUrl()).toContain('/registro');
+  }, 20000);
+
+  it('debe mostrar error del backend al intentar registrar un email ya existente', async () => {
+    await driver.get(`${BASE_URL}/registro`);
 
     await driver.wait(until.elementLocated(By.css('input[name="username"]')), 5000).sendKeys('AyozeDuplicado');
     await driver.findElement(By.css('input[name="email"]')).sendKeys('ayoze@ejemplo.com');
@@ -51,12 +70,9 @@ describe('E2E: Registro de Usuarios', () => {
     await driver.findElement(By.css('input[name="confirmPassword"]')).sendKeys('123456');
     await driver.findElement(By.css('button[type="submit"]')).click();
 
-    await driver.wait(until.alertIsPresent(), 5000);
-    const alert = await driver.switchTo().alert();
-    const alertText = await alert.getText();
-    await alert.accept();
-
-    expect(alertText).toContain('Fallo en el registro:');
+    // El error del servidor se muestra en la página (role="alert"), no en un alert() del navegador
+    const errorMessage = await driver.wait(until.elementLocated(By.css('[role="alert"]')), 5000);
+    expect(await errorMessage.getText()).toContain('Fallo en el registro:');
     expect(await driver.getCurrentUrl()).toContain('/registro');
   }, 20000);
 });
