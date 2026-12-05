@@ -11,14 +11,62 @@ import { MissionsScreen } from './pages/Missions/MissionScreen';
 import { ScanCoupon } from './pages/Business/ScanCoupon';
 import { ManageRewards } from './pages/Business/ManageRewards';
 import { BusinessDashboard } from './pages/Business/BusinessDashboard';
+import { AdminMissionsScreen } from './pages/Admin/AdminMissionsScreen';
+import { SocialFeed } from './pages/Social/SocialFeed';
+import { UserProfileScreen } from './pages/Profile/UserProfileScreen';
+import { LeaderboardScreen } from './pages/Ranking/LeaderboardScreen';
+import { useSelector } from 'react-redux';
+import { store, type RootState } from './store';
+import { logoutSuccess } from './store/slices/authSlice';
 
 import axios from 'axios';
+import { WelcomeScreen } from './pages/Welcome/WelcomeScreen';
+import { BusinessLayout } from './components/businessLayout';
 
 axios.defaults.withCredentials = true;
 
+// Si la cookie de sesión expira, automáticamente hacemos logout en el frontend
+axios.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (axios.isAxiosError(error) && error.response?.status === 401) {
+      store.dispatch(logoutSuccess());
+    }
+    return Promise.reject(error);
+  }
+);
+
 const PrivateRoute = () => {
-  const isAuthenticated = localStorage.getItem('isAuthenticated') === 'true';
+  const isAuthenticated = useSelector((state: RootState) => state.auth.isAuthenticated);
   return isAuthenticated ? <Outlet /> : <Navigate to="/login" replace />;
+};
+
+const BusinessRoute = () => {
+  const { isAuthenticated, role } = useSelector((state: RootState) => state.auth);
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (role !== 'business' && role !== 'admin') {
+    return <Navigate to="/comunidad" replace />;
+  }
+
+  return <Outlet />;
+};
+
+const AdminRoute = () => {
+  const { isAuthenticated, role } = useSelector((state: RootState) => state.auth);
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (role !== 'admin') {
+    return <Navigate to={role === 'business' ? '/comercio' : '/comunidad'} replace />;
+  }
+
+  return <Outlet />;
 };
 
 function App() {
@@ -26,30 +74,43 @@ function App() {
     <BrowserRouter>
       <Routes>
         {/* Rutas Públicas / Autenticación (No llevan la barra inferior) */}
+        <Route path="/" element={<WelcomeScreen />} />
         <Route path="/login" element={<LoginScreen />} />
         <Route path="/registro" element={<RegisterScreen />} />
 
-        {/* Rutas del Panel de Comercio / Administración */}
-        <Route element={<PrivateRoute />}>
-          <Route path="/comercio" element={<BusinessDashboard />} />
-          <Route path="/comercio/validar" element={<ScanCoupon />} />
-          <Route path="/comercio/recompensas" element={<ManageRewards />} />
-        </Route>
-
-        {/* Rutas Privadas / Principales del Jugador (Envueltas en MainLayout para tener BottomNav) */}
-        <Route element={<PrivateRoute />}>
-          <Route element={<MainLayout />}>
-            <Route path="/" element={<MapView />} />
-            <Route path="/perfil" element={<ProfileScreen />} />
-            <Route path="/mision/:id" element={<MissionCamera />} />
-            
-            <Route path="/misiones" element={<MissionsScreen />} />
-            <Route path="/tienda" element={<TiendaScreen />} />
-            <Route path="/monedero" element={<MonederoScreen />} />
+        {/* Rutas del Panel de Comercio */}
+        <Route element={<BusinessRoute />}>
+          <Route element={<BusinessLayout />}>
+            <Route path="/comercio" element={<BusinessDashboard />} />
+            <Route path="/comercio/validar" element={<ScanCoupon />} />
+            <Route path="/comercio/recompensas" element={<ManageRewards />} />
+            <Route path="/comercio/perfil" element={<ProfileScreen />} />
           </Route>
         </Route>
 
-        {/* Ruta comodín: Si el usuario escribe una URL que no existe, lo mandamos al mapa */}
+        {/* Rutas exclusivas de Administración */}
+        <Route element={<AdminRoute />}>
+          <Route element={<MainLayout />}>
+            <Route path="/admin/missions" element={<AdminMissionsScreen />} />
+          </Route>
+        </Route>
+
+        {/* Rutas Privadas / Principales del Jugador */}
+        <Route element={<PrivateRoute />}>
+          <Route element={<MainLayout />}>
+            <Route path="/mapa" element={<MapView />} />
+            <Route path="/perfil" element={<ProfileScreen />} />
+            <Route path="/perfil/:id" element={<UserProfileScreen />} />
+            <Route path="/mision/:id" element={<MissionCamera />} />
+            <Route path="/misiones" element={<MissionsScreen />} />
+            <Route path="/tienda" element={<TiendaScreen />} />
+            <Route path="/monedero" element={<MonederoScreen />} />
+            <Route path="/comunidad" element={<SocialFeed />} />
+            <Route path="/ranking" element={<LeaderboardScreen />} />
+          </Route>
+        </Route>
+
+        {/* Ruta comodín */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

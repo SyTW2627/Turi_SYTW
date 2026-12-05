@@ -1,27 +1,50 @@
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { LogOut, Edit2, Save, Camera, Lock, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Camera, ChevronRight, Flame, Gift, LayoutDashboard, Lock, LogOut, MapPin, Pencil, QrCode, Save, Store, Trophy } from 'lucide-react';
 import type { IUserProfile } from '../../types/user';
 import { fetchUserProfile } from '../../services/userService';
+import { useDispatch, useSelector } from 'react-redux';
+import { logoutSuccess, updateCoins } from '../../store/slices/authSlice.js';
 import axios from 'axios';
+import type { RootState } from '../../store';
+import { cn } from '../../components/ui/cn';
+import { Button, IconButton } from '../../components/ui/button';
+import { Field, Input } from '../../components/ui/field';
+import { cardClass } from '../../components/ui/card';
+import { Badge } from '../../components/ui/badge';
+import { ErrorState, Skeleton } from '../../components/ui/feedback';
+import { Modal } from '../../components/ui/modal';
+import { PageContainer } from '../../components/ui/page';
+import { ThemeSwitcher } from '../../components/ui/theme';
+import { BadgesSection, ConquestSection, TENERIFE_MUNICIPALITIES, XpProgress } from './profileSections';
 
-// Lista estática de los 31 municipios de Tenerife
-const TENERIFE_MUNICIPALITIES = [
-  "Adeje", "Arafo", "Arico", "Arona", "Buenavista", 
-  "Candelaria", "El Rosario", "El Sauzal", "El Tanque", "Fasnia",
-  "Garachico", "Granadilla de Abona", "Guía de Isora", "Güímar", "Icod de los Vinos",
-  "La Guancha", "La Laguna", "La Matanza", "La Orotava", "La Victoria",
-  "Los Realejos", "Los Silos", "Puerto de la Cruz", "San Juan de la Rambla",
-  "San Miguel", "Santa Cruz de Tenerife", "Santa Úrsula", "Santiago del Teide",
-  "Tacoronte", "Tegueste", "Vilaflor"
+interface IBadgeItem {
+  _id: string;
+  name: string;
+  description: string;
+  iconUrl?: string;
+}
+
+/** Accesos de la cuenta de comercio. */
+const BUSINESS_LINKS = [
+  { to: '/comercio', icon: LayoutDashboard, title: 'Panel de Comercio', text: 'Resumen de actividad y estadísticas' },
+  { to: '/comercio/validar', icon: QrCode, title: 'Validar Cupón QR', text: 'Escanea y canjea cupones de clientes' },
+  { to: '/comercio/recompensas', icon: Gift, title: 'Mis Recompensas', text: 'Crea y administra tus ofertas activas' },
 ];
 
 export const ProfileScreen = () => {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
+
+  const { userId, role } = useSelector((state: RootState) => state.auth);
+  const isBusiness = role === 'business';
+
   const [profile, setProfile] = useState<IUserProfile | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  
+  // Reintento manual desde el estado de error
+  const [attempt, setAttempt] = useState(0);
+
   const [isEditing, setIsEditing] = useState(false);
   const [editForm, setEditForm] = useState({ username: '', email: '' });
 
@@ -31,18 +54,26 @@ export const ProfileScreen = () => {
     newPassword: '',
     confirmPassword: ''
   });
+  const [passwordMismatch, setPasswordMismatch] = useState(false);
+  const confirmPasswordRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const loadProfile = async () => {
       try {
         setLoading(true);
-        const currentUser = localStorage.getItem('userId');
+        setError(null);
+        const currentUser = userId || localStorage.getItem('userId');
         if (!currentUser) {
           throw new Error('Usuario no autenticado');
         }
         const data = await fetchUserProfile(currentUser);
         setProfile(data);
         setEditForm({ username: data.username, email: data.email || '' });
+        const userCoins = data.coins;
+
+        if (!isBusiness && typeof userCoins === 'number') {
+          dispatch(updateCoins(userCoins));
+        }
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Error al conectar con la API');
       } finally {
@@ -51,28 +82,20 @@ export const ProfileScreen = () => {
     };
 
     loadProfile();
-  }, []);
+  }, [userId, isBusiness, dispatch, attempt]);
 
   const handleLogout = async () => {
-
     try {
       await axios.post('/api/auth/logout');
-    } catch (error) {
-      console.error('Error al cerrar sesión en el backend:', error);
+    } catch (err) {
+      console.error('Error al cerrar sesión en el backend:', err);
     } finally {
-      localStorage.removeItem('isAuthenticated');
-      localStorage.removeItem('userId');
-      localStorage.removeItem('userRole');
-  
-      console.log('Cerrando sesión...');
+      dispatch(logoutSuccess());
       navigate('/login');
     }
   };
 
   const handleSave = async () => {
-    // Aquí se llamará al backend para guardar los cambios de perfil
-    console.log('Guardando nuevos datos...', editForm);
-    
     if (profile) {
       setProfile({ ...profile, username: editForm.username, email: editForm.email });
     }
@@ -82,261 +105,268 @@ export const ProfileScreen = () => {
   const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
     if (passwordForm.newPassword !== passwordForm.confirmPassword) {
-      alert('Las contraseñas nuevas no coinciden');
+      setPasswordMismatch(true);
+      confirmPasswordRef.current?.focus();
       return;
     }
-    
-    // Aquí se llamará al backend para cambiar contraseña
-    console.log('Cambiando contraseña...', passwordForm);
-    
     setShowPasswordModal(false);
     setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
   };
 
-  if (loading) return <div className="min-h-screen flex justify-center items-center text-slate-500 font-medium bg-slate-50">Cargando perfil...</div>;
-  if (error) return <div className="min-h-screen flex justify-center items-center text-red-500 font-medium bg-slate-50">{error}</div>;
+  if (loading) {
+    return (
+      <PageContainer>
+        <div role="status" className={cn(cardClass(), 'flex items-center gap-4 p-5 sm:p-6')}>
+          <span className="sr-only">Cargando perfil...</span>
+          <Skeleton className="size-20 rounded-pill sm:size-24" />
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-6 w-1/2" />
+            <Skeleton className="h-4 w-1/3" />
+          </div>
+        </div>
+      </PageContainer>
+    );
+  }
+  if (error) {
+    return (
+      <PageContainer>
+        <ErrorState title="No se ha podido cargar tu perfil" description={error} onRetry={() => setAttempt((n) => n + 1)} />
+      </PageContainer>
+    );
+  }
   if (!profile) return null;
 
-  const conquestPercentage = Math.round((profile.visitedMunicipalities.length / TENERIFE_MUNICIPALITIES.length) * 100);
+  const badges = (profile.unlockedBadges || []) as IBadgeItem[];
+  const nameLabel = isBusiness ? 'Nombre del comercio' : 'Nombre de usuario';
+  const visitedCount = profile.visitedMunicipalities.length;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-800 font-sans pb-24 p-4">
-      
-      {/* Cabecera (Avatar y Nivel) */}
-      <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 mb-6 mt-4 relative">
-        
-        {/* Botón de Editar / Guardar */}
-        <button 
-          onClick={() => isEditing ? handleSave() : setIsEditing(true)}
-          className="absolute top-4 right-4 text-slate-400 hover:text-green-500 transition-colors bg-slate-50 p-2 rounded-full"
-        >
-          {isEditing ? <Save size={20} className="text-green-500" /> : <Edit2 size={20} />}
-        </button>
-
-        <div className="flex items-start gap-5">
-          <div className="relative">
-            <div className="w-24 h-24 rounded-full p-1 bg-gradient-to-tr from-green-500 to-blue-400 shrink-0">
-              <img 
-                src={profile.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${profile.username}`} 
-                alt="Avatar del usuario" 
-                className="w-full h-full object-cover rounded-full bg-white"
-              />
-            </div>
-            {isEditing && (
-              <button className="absolute bottom-0 right-0 bg-green-500 text-white p-2 rounded-full border-2 border-white shadow-sm">
-                <Camera size={14} />
-              </button>
-            )}
-          </div>
-
-          {/* Información principal */}
-          <div className="flex-1 min-w-0 pr-12">
-            <div className="flex justify-between items-center gap-2 mb-1 mt-1">
-              {isEditing ? (
-                <input 
-                  type="text" 
-                  value={editForm.username}
-                  onChange={(e) => setEditForm({...editForm, username: e.target.value})}
-                  className="w-full text-xl font-bold tracking-tight bg-slate-100 border border-slate-200 rounded-lg px-2 py-1 outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500"
-                  placeholder="Usuario"
-                />
-              ) : (
-                <h1 className="text-2xl font-bold tracking-tight truncate">
-                  {profile.username}
-                </h1>
-              )}
-              
-              {!isEditing && (
-                <span className="bg-green-100 text-green-700 text-xs font-extrabold px-2 py-1 rounded-md whitespace-nowrap shrink-0">
-                  NV. {profile.level}
-                </span>
-              )}
-            </div>
-            
-            {isEditing ? (
-              <div className="w-full mt-1">
-                <input 
-                  type="email" 
-                  value={editForm.email}
-                  onChange={(e) => setEditForm({...editForm, email: e.target.value})}
-                  className="w-full text-sm font-medium bg-slate-100 border border-slate-200 rounded-lg px-2 py-1 outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500"
-                  placeholder="correo@ejemplo.com"
-                />
-                <button
-                  onClick={() => setShowPasswordModal(true)}
-                  className="mt-3 w-full flex items-center justify-center gap-2 text-sm font-bold text-slate-500 bg-slate-100 hover:bg-slate-200 py-2 rounded-lg transition-colors"
-                >
-                  <Lock size={16} />
-                  Cambiar Contraseña
-                </button>
-              </div>
-            ) : (
-              <>
-                <p className="text-slate-500 font-medium mb-1 text-sm truncate">
-                  Rango: <span className="font-bold text-slate-700">{profile.rankName || 'Turista Novato'}</span>
-                </p>
-                <p className="text-green-600 text-xs font-bold truncate">
-                  {profile.xp.toLocaleString('es-ES')} / {profile.nextLevelXp?.toLocaleString('es-ES') || 2000} XP
-                </p>
-              </>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Tarjetas de Estadísticas */}
-      <div className="grid grid-cols-3 gap-3 mb-6">
-        <div className="bg-white p-3 rounded-xl shadow-sm border border-slate-100 text-center">
-          <p className="text-slate-400 text-xs font-semibold mb-1">Ranking</p>
-          <p className="text-lg font-bold text-slate-700">#{profile.islandRanking || '-'}</p>
-        </div>
-        <div className="bg-white p-3 rounded-xl shadow-sm border border-slate-100 text-center">
-          <p className="text-slate-400 text-xs font-semibold mb-1">Racha</p>
-          <p className="text-lg font-bold text-orange-500">{profile.consecutiveDays} 🔥</p>
-        </div>
-        <div className="bg-white p-3 rounded-xl shadow-sm border border-slate-100 text-center">
-          <p className="text-slate-400 text-xs font-semibold mb-1">Municipios</p>
-          <p className="text-lg font-bold text-blue-500">{profile.visitedMunicipalities.length}/31</p>
-        </div>
-      </div>
-
-      {/* Conquista Insular */}
-      <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 mb-6">
-        <div className="flex justify-between items-end mb-4">
-          <h2 className="text-lg font-bold text-slate-800">Conquista Insular</h2>
-          <span className="text-sm font-bold text-green-500">{conquestPercentage}%</span>
-        </div>
-
-        {/* Barra de progreso dinámica */}
-        <div className="w-full bg-slate-100 rounded-full h-3 mb-6 overflow-hidden">
-          <div 
-            className="bg-green-500 h-3 rounded-full transition-all duration-1000 ease-out" 
-            style={{ width: `${conquestPercentage}%` }}
-          ></div>
-        </div>
-
-        {/* Nube de etiquetas de municipios */}
-        <div className="flex flex-wrap gap-2">
-          {TENERIFE_MUNICIPALITIES.map((mun) => {
-            const isVisited = profile.visitedMunicipalities.includes(mun);
-            return (
-              <span 
-                key={mun} 
-                className={`px-3 py-1.5 text-xs font-bold rounded-full border ${
-                  isVisited 
-                    ? 'bg-green-50 text-green-700 border-green-200' 
-                    : 'bg-slate-50 text-slate-400 border-slate-100'
-                }`}
-              >
-                {mun}
-              </span>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Insignias Desbloqueadas */}
-      <div className="mb-8">
-        <h2 className="text-lg font-bold text-slate-800 mb-4 px-2">Insignias Desbloqueadas</h2>
-        
-        {profile.unlockedBadges.length === 0 ? (
-          <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 text-center">
-            <p className="text-slate-500 text-sm">
-              Aún no has desbloqueado ninguna insignia. ¡Sigue explorando Tenerife!
-            </p>
+    <PageContainer className="grid grid-cols-1 gap-6">
+      {/* Cabecera adaptada al rol */}
+      <section className={cn(cardClass(), 'relative p-5 sm:p-6')}>
+        {isEditing ? (
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h1 className="text-xl font-bold">Editar perfil</h1>
+            <Button size="sm" icon={<Save size={16} />} onClick={handleSave}>
+              Guardar
+            </Button>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-4">
-            {profile.unlockedBadges.map((badge: any) => (
-              <div 
-                key={badge._id} 
-                className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 flex flex-col items-center text-center"
+          <IconButton
+            label="Editar perfil"
+            icon={<Pencil size={20} />}
+            onClick={() => setIsEditing(true)}
+            className="absolute top-3 right-3"
+          />
+        )}
+
+        <div className={cn('flex gap-4 sm:gap-5', isEditing ? 'flex-col sm:flex-row sm:items-start' : 'items-center')}>
+          <div className="relative shrink-0 self-start">
+            <img
+              src={profile.avatarUrl || `https://api.dicebear.com/7.x/${isBusiness ? 'initials' : 'avataaars'}/svg?seed=${profile.username}`}
+              alt={isBusiness ? 'Logo del comercio' : 'Avatar del usuario'}
+              className={cn(
+                'size-20 rounded-pill bg-surface-muted object-cover ring-4 sm:size-24',
+                isBusiness ? 'ring-info-soft' : 'ring-primary-soft',
+              )}
+            />
+            {isEditing && (
+              <IconButton
+                label="Cambiar foto de perfil"
+                variant="primary"
+                size="sm"
+                icon={<Camera size={16} />}
+                className="absolute -right-1 -bottom-1 ring-2 ring-surface"
+              />
+            )}
+          </div>
+
+          {isEditing ? (
+            <div className="grid min-w-0 flex-1 grid-cols-1 gap-3">
+              <Field label={nameLabel}>
+                <Input
+                  type="text"
+                  aria-label={nameLabel}
+                  value={editForm.username}
+                  onChange={(e) => setEditForm({ ...editForm, username: e.target.value })}
+                  placeholder={isBusiness ? 'Nombre del comercio' : 'Usuario'}
+                  autoComplete="username"
+                />
+              </Field>
+              <Field label="Correo electrónico">
+                <Input
+                  type="email"
+                  aria-label="Correo electrónico"
+                  value={editForm.email}
+                  onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
+                  placeholder="correo@ejemplo.com"
+                  autoComplete="email"
+                />
+              </Field>
+              <Button
+                variant="secondary"
+                size="sm"
+                icon={<Lock size={16} />}
+                onClick={() => setShowPasswordModal(true)}
+                className="justify-self-start"
               >
-                <div className="w-16 h-16 bg-slate-50 rounded-full mb-3 p-2 border border-slate-100 flex items-center justify-center">
-                  <img 
-                    src={badge.iconUrl || `https://api.dicebear.com/7.x/icons/svg?seed=${badge.name}`} 
-                    alt={`Insignia ${badge.name}`} 
-                    className="w-full h-full object-contain"
-                  />
-                </div>
-                <h3 className="font-bold text-sm text-slate-700 mb-1">{badge.name}</h3>
-                <p className="text-xs text-slate-500 leading-tight">{badge.description}</p>
+                Cambiar Contraseña
+              </Button>
+            </div>
+          ) : (
+            <div className="min-w-0 flex-1 pr-10">
+              <h1 className="truncate text-2xl font-extrabold tracking-tight font-stretch-expanded">{profile.username}</h1>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                {isBusiness ? (
+                  <>
+                    <Badge tone="info">
+                      <Store size={12} /> Comercio
+                    </Badge>
+                    <span className="truncate text-sm text-ink-muted">{profile.email || 'Cuenta de comercio colaborador'}</span>
+                  </>
+                ) : (
+                  <>
+                    <Badge tone="primary">Nivel {profile.level}</Badge>
+                    <span className="text-sm text-ink-muted">
+                      Rango: <span className="font-semibold text-ink">{profile.rankName || 'Turista Novato'}</span>
+                    </span>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {!isBusiness && !isEditing && (
+          <XpProgress xp={profile.xp} nextLevelXp={profile.nextLevelXp || 2000} level={profile.level} className="mt-5" />
+        )}
+      </section>
+
+      {/* Cuerpo diferenciado por rol */}
+      {isBusiness ? (
+        <section aria-labelledby="gestion-comercio" className={cn(cardClass(), 'overflow-hidden')}>
+          <h2 id="gestion-comercio" className="px-5 pt-5 pb-2 text-lg font-bold sm:px-6">Gestión del Comercio</h2>
+          <ul className="divide-y divide-line">
+            {BUSINESS_LINKS.map(({ to, icon: Icon, title, text }) => (
+              <li key={to}>
+                <Link
+                  to={to}
+                  className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-surface-muted focus-visible:-outline-offset-3 sm:px-6"
+                >
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-control bg-info-soft text-info-soft-ink">
+                    <Icon size={20} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold">{title}</span>
+                    <span className="block text-sm text-ink-muted">{text}</span>
+                  </span>
+                  <ChevronRight size={20} className="shrink-0 text-ink-muted" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : (
+        <>
+          {/* Tarjetas de Estadísticas */}
+          <dl className="grid grid-cols-3 gap-3">
+            {[
+              { label: 'Ranking', value: `#${profile.islandRanking || '-'}`, icon: Trophy },
+              { label: 'Racha', value: `${profile.consecutiveDays} ${profile.consecutiveDays === 1 ? 'día' : 'días'}`, icon: Flame },
+              { label: 'Municipios', value: `${visitedCount}/${TENERIFE_MUNICIPALITIES.length}`, icon: MapPin },
+            ].map(({ label, value, icon: Icon }) => (
+              <div key={label} className={cn(cardClass(), 'px-2 py-3 text-center')}>
+                <dt className="flex items-center justify-center gap-1 text-xs font-semibold text-ink-muted">
+                  <Icon size={14} />
+                  {label}
+                </dt>
+                <dd className="mt-1 text-lg font-bold tabular-nums">{value}</dd>
               </div>
             ))}
-          </div>
-        )}
-      </div>
+          </dl>
 
-      {/* Botón Cerrar Sesión */}
-      <button 
-        onClick={handleLogout}
-        className="w-full bg-red-50 text-red-500 border border-red-100 font-bold text-lg rounded-2xl py-4 flex items-center justify-center gap-2 hover:bg-red-100 active:scale-95 transition-all shadow-sm"
-      >
-        <LogOut size={20} />
-        Cerrar Sesión
-      </button>
+          {/* Conquista Insular */}
+          <ConquestSection
+            visited={profile.visitedMunicipalities}
+            summary={`Has explorado ${visitedCount} de ${TENERIFE_MUNICIPALITIES.length} municipios.`}
+            showMunicipalities
+          />
+
+          {/* Insignias Desbloqueadas */}
+          <BadgesSection
+            title="Insignias Desbloqueadas"
+            emptyText="Aún no has desbloqueado ninguna insignia. ¡Sigue explorando Tenerife!"
+            badges={badges.map((badge) => ({
+              id: badge._id,
+              name: badge.name,
+              description: badge.description,
+              imageUrl: badge.iconUrl || `https://api.dicebear.com/7.x/icons/svg?seed=${badge.name}`,
+            }))}
+          />
+        </>
+      )}
+
+      {/* Ajustes y Cerrar Sesión */}
+      <section aria-labelledby="ajustes" className={cn(cardClass(), 'grid grid-cols-1 gap-5 p-5 sm:p-6')}>
+        <h2 id="ajustes" className="text-lg font-bold">Ajustes</h2>
+        <ThemeSwitcher className="max-w-sm" />
+        <Button variant="secondary" icon={<LogOut size={18} />} onClick={handleLogout} className="w-full sm:w-auto sm:justify-self-start">
+          Cerrar Sesión
+        </Button>
+      </section>
 
       {/* Modal de Cambio de Contraseña */}
-      {showPasswordModal && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-sm rounded-3xl p-6 shadow-xl relative animate-in fade-in zoom-in duration-200">
-            
-            <button 
-              onClick={() => setShowPasswordModal(false)}
-              className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 bg-slate-50 p-2 rounded-full"
-            >
-              <X size={20} />
-            </button>
-
-            <div className="flex items-center gap-3 mb-6">
-              <div className="bg-green-100 text-green-600 p-2 rounded-xl">
-                <Lock size={24} />
-              </div>
-              <h3 className="text-xl font-bold text-slate-800">Cambiar Contraseña</h3>
-            </div>
-
-            <form onSubmit={handlePasswordChange} className="flex flex-col gap-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-500 mb-1 ml-1">Contraseña Actual</label>
-                <input 
-                  type="password" 
-                  value={passwordForm.currentPassword}
-                  onChange={(e) => setPasswordForm({...passwordForm, currentPassword: e.target.value})}
-                  className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-xl px-4 py-3 outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-500 mb-1 ml-1">Nueva Contraseña</label>
-                <input 
-                  type="password" 
-                  value={passwordForm.newPassword}
-                  onChange={(e) => setPasswordForm({...passwordForm, newPassword: e.target.value})}
-                  className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-xl px-4 py-3 outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-500 mb-1 ml-1">Repetir Nueva Contraseña</label>
-                <input 
-                  type="password" 
-                  value={passwordForm.confirmPassword}
-                  onChange={(e) => setPasswordForm({...passwordForm, confirmPassword: e.target.value})}
-                  className="w-full bg-slate-50 border border-slate-200 text-slate-800 rounded-xl px-4 py-3 outline-none focus:border-green-500 focus:ring-1 focus:ring-green-500"
-                  required
-                />
-              </div>
-
-              <button 
-                type="submit" 
-                className="w-full bg-green-500 text-white font-bold text-lg rounded-xl py-4 mt-2 hover:bg-green-600 active:scale-95 transition-all shadow-sm"
-              >
-                Actualizar Contraseña
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-    </div>
+      <Modal
+        open={showPasswordModal}
+        onClose={() => setShowPasswordModal(false)}
+        closeLabel="Cerrar modal"
+        size="sm"
+        title="Cambiar Contraseña"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setShowPasswordModal(false)}>
+              Cancelar
+            </Button>
+            <Button type="submit" form="password-form">
+              Actualizar Contraseña
+            </Button>
+          </>
+        }
+      >
+        <form id="password-form" onSubmit={handlePasswordChange} className="grid grid-cols-1 gap-4">
+          <Field label="Contraseña actual">
+            <Input
+              type="password"
+              autoComplete="current-password"
+              value={passwordForm.currentPassword}
+              onChange={(e) => setPasswordForm({ ...passwordForm, currentPassword: e.target.value })}
+              required
+            />
+          </Field>
+          <Field label="Nueva contraseña">
+            <Input
+              type="password"
+              autoComplete="new-password"
+              value={passwordForm.newPassword}
+              onChange={(e) => setPasswordForm({ ...passwordForm, newPassword: e.target.value })}
+              required
+            />
+          </Field>
+          <Field label="Repetir nueva contraseña" error={passwordMismatch ? 'Las contraseñas nuevas no coinciden' : undefined}>
+            <Input
+              ref={confirmPasswordRef}
+              type="password"
+              autoComplete="new-password"
+              value={passwordForm.confirmPassword}
+              onChange={(e) => {
+                setPasswordForm({ ...passwordForm, confirmPassword: e.target.value });
+                setPasswordMismatch(false);
+              }}
+              required
+            />
+          </Field>
+        </form>
+      </Modal>
+    </PageContainer>
   );
 };

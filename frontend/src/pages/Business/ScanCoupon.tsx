@@ -1,29 +1,34 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
-import { QrCode, CheckCircle, XCircle } from 'lucide-react';
+import { Html5Qrcode } from 'html5-qrcode';
+import { Camera, CameraOff } from 'lucide-react';
+import { cn } from '../../components/ui/cn';
+import { Button } from '../../components/ui/button';
+import { Field, Input } from '../../components/ui/field';
+import { cardClass } from '../../components/ui/card';
+import { Notice } from '../../components/ui/feedback';
+import { PageContainer, PageHeader } from '../../components/ui/page';
 
 export const ScanCoupon: React.FC = () => {
   const [qrCode, setQrCode] = useState('');
   const [loading, setLoading] = useState(false);
+  const [isScanning, setIsScanning] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  const handleValidate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!qrCode.trim()) return;
+  const scannerRef = useRef<Html5Qrcode | null>(null);
+
+  // Función centralizada para validar tanto desde cámara como desde input manual
+  const validateCode = async (codeToValidate: string) => {
+    if (!codeToValidate.trim() || loading) return;
 
     setLoading(true);
     setMessage(null);
 
     try {
       const response = await axios.post(
-        'http://localhost:3000/api/admin/coupons/validate',
-        { qrCode: qrCode.trim() },
-        {
-          headers: {
-            'X-Test-Id': '65f1a2b3c4d5e6f7a8b9c0d1', // ID del comercio o admin en testing
-            'X-Test-Role': 'admin'
-          }
-        }
+        '/api/admin/coupons/validate',
+        { qrCode: codeToValidate.trim() },
+        { withCredentials: true }
       );
 
       setMessage({ type: 'success', text: response.data.message || '¡Cupón canjeado con éxito!' });
@@ -36,44 +41,113 @@ export const ScanCoupon: React.FC = () => {
     }
   };
 
+  // Manejo del ciclo de vida de la cámara
+  useEffect(() => {
+    if (isScanning) {
+      const html5QrCode = new Html5Qrcode('qr-reader');
+      scannerRef.current = html5QrCode;
+
+      html5QrCode
+        .start(
+          { facingMode: 'environment' }, // Prioriza la cámara trasera en móviles
+          { fps: 10, qrbox: { width: 250, height: 250 } },
+          (decodedText: string) => {
+            // Al detectar un QR, detenemos la cámara y validamos
+            stopScanner();
+            setQrCode(decodedText);
+            validateCode(decodedText);
+          },
+          () => {
+            // Ignoramos errores continuos de lectura mientras busca el código
+          }
+        )
+        .catch((err) => {
+          console.error('Error al iniciar cámara:', err);
+          setMessage({
+            type: 'error',
+            text: 'No se pudo acceder a la cámara. Verifica los permisos del navegador.'
+          });
+          setIsScanning(false);
+        });
+    }
+
+    return () => {
+      if (scannerRef.current && scannerRef.current.isScanning) {
+        scannerRef.current.stop().catch(console.error);
+      }
+    };
+  }, [isScanning]);
+
+  const stopScanner = async () => {
+    if (scannerRef.current && scannerRef.current.isScanning) {
+      await scannerRef.current.stop();
+    }
+    setIsScanning(false);
+  };
+
+  const handleManualSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    validateCode(qrCode);
+  };
+
   return (
-    <div className="max-w-md mx-auto p-6 bg-white rounded-xl shadow-md border mt-8">
-      <div className="flex items-center gap-3 mb-6">
-        <QrCode className="w-8 h-8 text-blue-600" />
-        <h2 className="text-xl font-bold text-gray-800">Validar Cupón de Cliente</h2>
-      </div>
+    <PageContainer width="sm" className="grid grid-cols-1 gap-6">
+      <PageHeader title="Validar Cupón" description="Escanea el QR que muestra el cliente o escribe su código." />
 
-      <form onSubmit={handleValidate} className="space-y-4">
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Código QR o Hash del Cupón
-          </label>
-          <input
-            type="text"
-            value={qrCode}
-            onChange={(e) => setQrCode(e.target.value)}
-            placeholder="Ej: b7c29e41-0a44-4e4b-9e3e-4d5e6f7a8b9c"
-            className="w-full p-3 border rounded-lg focus:ring-2 focus:ring-blue-500 outline-none font-mono text-sm"
-          />
-        </div>
-
-        <button
-          type="submit"
-          disabled={loading || !qrCode.trim()}
-          className="w-full bg-blue-600 text-white font-semibold py-3 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 transition"
+      <section className={cn(cardClass(), 'grid grid-cols-1 gap-5 p-5 sm:p-6')}>
+        <Button
+          variant={isScanning ? 'secondary' : 'primary'}
+          size="lg"
+          fullWidth
+          icon={isScanning ? <CameraOff size={20} /> : <Camera size={20} />}
+          onClick={() => (isScanning ? stopScanner() : setIsScanning(true))}
         >
-          {loading ? 'Validando...' : 'Canjear Cupón'}
-        </button>
-      </form>
+          {isScanning ? 'Cerrar Cámara' : 'Escanear QR'}
+        </Button>
 
-      {message && (
-        <div className={`mt-4 p-4 rounded-lg flex items-center gap-3 ${
-          message.type === 'success' ? 'bg-green-50 text-green-700 border border-green-200' : 'bg-red-50 text-red-700 border border-red-200'
-        }`}>
-          {message.type === 'success' ? <CheckCircle className="w-5 h-5 flex-shrink-0" /> : <XCircle className="w-5 h-5 flex-shrink-0" />}
-          <p className="text-sm font-medium">{message.text}</p>
+        {/* Visor de la cámara */}
+        {isScanning && (
+          <div className="animate-fade-in overflow-hidden rounded-control border-2 border-primary bg-black">
+            <div id="qr-reader" className="w-full" />
+          </div>
+        )}
+
+        {/* Separador entre escáner y código manual */}
+        <div className="flex items-center gap-3 text-sm text-ink-muted">
+          <span className="h-px flex-1 bg-line" />
+          o escribe el código
+          <span className="h-px flex-1 bg-line" />
         </div>
-      )}
-    </div>
+
+        {/* Formulario manual */}
+        <form onSubmit={handleManualSubmit} className="grid grid-cols-1 gap-4">
+          <Field label="Código QR o Hash del Cupón">
+            <Input
+              type="text"
+              value={qrCode}
+              onChange={(e) => setQrCode(e.target.value)}
+              placeholder="Ej: b7c29e41-0a44-4e4b-9e3e-4d5e6f7a8b9c"
+              autoComplete="off"
+              spellCheck={false}
+              className="font-mono text-sm"
+            />
+          </Field>
+
+          <Button type="submit" fullWidth loading={loading} disabled={!qrCode.trim()}>
+            {loading ? 'Validando...' : 'Canjear Cupón'}
+          </Button>
+        </form>
+
+        {message && (
+          <Notice
+            tone={message.type}
+            role={message.type === 'error' ? 'alert' : 'status'}
+            title={message.type === 'success' ? 'Cupón canjeado' : 'No se ha podido canjear'}
+          >
+            {message.text}
+          </Notice>
+        )}
+      </section>
+    </PageContainer>
   );
 };

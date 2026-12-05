@@ -2,8 +2,7 @@ import type { Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
 import bcrypt from 'bcrypt';
-
-const JWT_SECRET = process.env.JWT_SECRET || 'default_secret_key'; 
+import { getJwtSecret } from '../config/env.js';
 
 export const registerUser = async (req: Request, res: Response): Promise<void> => {
   try {
@@ -34,7 +33,7 @@ export const registerUser = async (req: Request, res: Response): Promise<void> =
     });
     await newUser.save();
 
-    const token = jwt.sign({ id: newUser._id, role: newUser.role }, JWT_SECRET, { expiresIn: '7d' });
+    const token = jwt.sign({ id: newUser._id, role: newUser.role }, getJwtSecret(), { expiresIn: '7d' });
 
     res.cookie('token', token, { 
         httpOnly: true,
@@ -66,7 +65,7 @@ export const loginUser = async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
-    const token = jwt.sign({ id: user._id }, JWT_SECRET, { expiresIn: '7d' });
+    const token = jwt.sign({ id: user._id, role: user.role }, getJwtSecret(), { expiresIn: '7d' });
 
     res.cookie('token', token, {
         httpOnly: true,

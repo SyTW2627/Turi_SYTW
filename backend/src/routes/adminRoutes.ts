@@ -7,12 +7,12 @@ import {
   getBusinessStats,
   getAllBusinesses
 } from '../controllers/adminController.js';
-import { authenticate } from '../middlewares/authMiddleware.js';
+import { authenticate, checkRole } from '../middlewares/authMiddleware.js';
 
 const router = Router();
 
-// Proteger todas las rutas de admin con autenticación
-router.use(authenticate);
+// Solo administradores y comercios pueden gestionar recompensas y validar cupones
+router.use(authenticate, checkRole(['admin', 'business']));
 
 // Panel y Comercios
 router.get('/business/stats', getBusinessStats);
