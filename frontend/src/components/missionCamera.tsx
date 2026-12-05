@@ -256,20 +256,23 @@ export default function MissionCamera() {
         <div className="absolute top-24 left-4 bg-black/60 backdrop-blur-md p-2.5 rounded-xl font-mono text-[11px] z-20 border border-white/10">
           <p>{userLocation ? `${userLocation.lat.toFixed(4)}° N` : 'Buscando GPS...'}</p>
           <p>{userLocation ? `${userLocation.lng.toFixed(4)}° W` : '...'}</p>
-          <div className="mt-2 flex gap-1.5">
-            <button
-              onClick={() => simularUbicacion('lejos')}
-              className="bg-red-500/80 text-white px-2 py-0.5 rounded text-[10px] font-bold"
-            >
-              Lejos
-            </button>
-            <button
-              onClick={() => simularUbicacion('cerca')}
-              className="bg-emerald-500/80 text-white px-2 py-0.5 rounded text-[10px] font-bold"
-            >
-              Cerca
-            </button>
-          </div>
+          {/* Simular ubicación solo en desarrollo: en producción permitiría completar misiones desde cualquier sitio */}
+          {import.meta.env.DEV && (
+            <div className="mt-2 flex gap-1.5">
+              <button
+                onClick={() => simularUbicacion('lejos')}
+                className="bg-red-500/80 text-white px-2 py-0.5 rounded text-[10px] font-bold"
+              >
+                Lejos
+              </button>
+              <button
+                onClick={() => simularUbicacion('cerca')}
+                className="bg-emerald-500/80 text-white px-2 py-0.5 rounded text-[10px] font-bold"
+              >
+                Cerca
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Indicador de Rango GPS */}

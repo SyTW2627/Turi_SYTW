@@ -41,6 +41,9 @@ const createMission = () =>
     coinReward: 20,
   });
 
+// Coordenadas exactas de la misión de prueba (radio por defecto: 50 m)
+const AT_MISSION = { lat: 28.4, lng: -16.5 };
+
 const createUser = (username: string) =>
   User.create({ username, email: `${username}@test.com`, passwordHash: 'hash' });
 
@@ -67,11 +70,41 @@ describe('POST /api/missions/:id/complete', () => {
     const res = await request(app)
       .post(`/api/missions/${mission._id}/complete`)
       .set('Cookie', authCookie(player._id.toString(), 'tourist'))
-      .send({ userId: other._id.toString() });
+      .send({ userId: other._id.toString(), ...AT_MISSION });
 
     expect(res.status).toBe(200);
     expect((await User.findById(player._id))?.xp).toBe(100);
     expect((await User.findById(player._id))?.coins).toBe(20);
     expect((await User.findById(other._id))?.xp).toBe(0);
+  });
+
+  it('devuelve 400 sin coordenadas y 403 fuera del radio', async () => {
+    const mission = await createMission();
+    const player = await createUser('jugador');
+    const cookie = authCookie(player._id.toString(), 'tourist');
+
+    const noCoords = await request(app).post(`/api/missions/${mission._id}/complete`).set('Cookie', cookie).send({});
+    const farAway = await request(app)
+      .post(`/api/missions/${mission._id}/complete`)
+      .set('Cookie', cookie)
+      .send({ lat: AT_MISSION.lat + 0.01, lng: AT_MISSION.lng });
+
+    expect(noCoords.status).toBe(400);
+    expect(farAway.status).toBe(403);
+    expect((await User.findById(player._id))?.xp).toBe(0);
+  });
+
+  it('devuelve 409 si se intenta completar la misma misión dos veces', async () => {
+    const mission = await createMission();
+    const player = await createUser('jugador');
+    const cookie = authCookie(player._id.toString(), 'tourist');
+    const complete = () =>
+      request(app).post(`/api/missions/${mission._id}/complete`).set('Cookie', cookie).send(AT_MISSION);
+
+    await complete();
+    const res = await complete();
+
+    expect(res.status).toBe(409);
+    expect((await User.findById(player._id))?.xp).toBe(100);
   });
 });

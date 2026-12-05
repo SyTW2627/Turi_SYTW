@@ -14,6 +14,7 @@ export interface IUser extends Document {
   createdAt: Date;
   updatedAt: Date;
   role: 'tourist' | 'admin' | 'business';
+  businessId?: mongoose.Types.ObjectId;
   completedMissions: mongoose.Types.ObjectId[];
 }
 
@@ -42,6 +43,8 @@ const UserSchema: Schema = new Schema({
     enum: ['tourist', 'admin', 'business'],
     default: 'tourist'
   },
+  // Solo para usuarios con rol 'business': el comercio que gestionan
+  businessId: { type: Schema.Types.ObjectId, ref: 'Business' },
   completedMissions: [{ type: Schema.Types.ObjectId, ref: 'Mission' }]
 }, {
   timestamps: true,

@@ -49,7 +49,8 @@ const seedDB = async () => {
 
     const users = await User.insertMany([
       { username: 'AdminTuri', email: 'admin@turi.com', passwordHash, role: 'admin', xp: 5000, level: 25 },
-      { username: 'GuachincheCubano', email: 'biz1@turi.com', passwordHash, role: 'business', xp: 0, level: 1 },
+      // Vinculado a 'Guachinche El Cubano': solo gestiona las recompensas y cupones de ese comercio
+      { username: 'GuachincheCubano', email: 'biz1@turi.com', passwordHash, role: 'business', businessId: businesses[0]!._id, xp: 0, level: 1 },
       { username: 'Ayoze_TF', email: 'ayoze@ejemplo.com', passwordHash, role: 'tourist', xp: 1250, level: 12, coins: 450, visitedMunicipalities: ['La Orotava', 'Santa Cruz', 'La Laguna'], unlockedBadges: [badges[0]!._id, badges[3]!._id], avatarUrl: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Ayoze_TF' },
       { username: 'Dacil_Sur', email: 'dacil@ejemplo.com', passwordHash, role: 'tourist', xp: 450, level: 5, coins: 120, visitedMunicipalities: ['Arona', 'Adeje'], unlockedBadges: [badges[0]!._id], avatarUrl: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Dacil' },
       { username: 'Jonay99', email: 'jonay@ejemplo.com', passwordHash, role: 'tourist', xp: 3200, level: 18, coins: 850, visitedMunicipalities: ['Tacoronte', 'El Sauzal', 'Tegueste', 'La Orotava', 'Puerto de la Cruz'], unlockedBadges: [badges[0]!._id, badges[1]!._id, badges[2]!._id], consecutiveDays: 14, avatarUrl: 'https://api.dicebear.com/7.x/avataaars/svg?seed=Jonay99' }
