@@ -47,12 +47,8 @@ export const TiendaScreen = () => {
         setRewards(response.data.data);
 
         // Actualizar las monedas globales en Redux con los datos más recientes del perfil
-        if (token) {
-          const profileRes = await axios.get('/api/users/profile', { headers });
-          if (profileRes.data?.coins !== undefined) {
-            dispatch(updateCoins(profileRes.data.coins));
-          }
-        }
+        const profileRes = await axios.get('/api/users/me');
+        dispatch(updateCoins(profileRes.data.coins));
       } catch (error) {
         console.error('Error al obtener recompensas o perfil:', error);
       } finally {
