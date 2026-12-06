@@ -1,9 +1,11 @@
 import { Link, Outlet } from 'react-router-dom';
-import { List, Map, MessageSquare, ShoppingBag, User } from 'lucide-react';
+import { useSelector } from 'react-redux';
+import { LayoutDashboard, List, Map, MessageSquare, ShoppingBag, User } from 'lucide-react';
 import { Brand, MAIN_CONTENT_ID, NavLinks, SkipLink, TabBar, useScrollToTopOnNavigate } from './ui/navigation';
 import type { NavItem } from './ui/navigation';
+import type { RootState } from '../store';
 
-const NAV_ITEMS: NavItem[] = [
+const BASE_NAV_ITEMS: NavItem[] = [
   { to: '/mapa', label: 'Mapa', icon: Map },
   { to: '/misiones', label: 'Misiones', icon: List },
   { to: '/comunidad', label: 'Comunidad', icon: MessageSquare },
@@ -17,6 +19,12 @@ const NAV_ITEMS: NavItem[] = [
  */
 export default function MainLayout() {
   useScrollToTopOnNavigate();
+  const role = useSelector((state: RootState) => state.auth.role);
+  const canManage = role === 'admin' || role === 'business';
+
+  const navItems: NavItem[] = canManage
+    ? [...BASE_NAV_ITEMS, { to: '/comercio', label: 'Panel', icon: LayoutDashboard }]
+    : BASE_NAV_ITEMS;
 
   return (
     <div className="min-h-dvh bg-bg">
@@ -26,7 +34,7 @@ export default function MainLayout() {
           <Link to="/comunidad" className="rounded-control">
             <Brand />
           </Link>
-          <NavLinks items={NAV_ITEMS} />
+          <NavLinks items={navItems} />
         </div>
       </header>
 
@@ -34,7 +42,7 @@ export default function MainLayout() {
         <Outlet />
       </main>
 
-      <TabBar items={NAV_ITEMS} />
+      <TabBar items={navItems} />
     </div>
   );
 }

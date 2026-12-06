@@ -1,5 +1,5 @@
 import { Link, Outlet } from 'react-router-dom';
-import { Gift, LayoutDashboard, QrCode, User } from 'lucide-react';
+import { ArrowLeft, Gift, LayoutDashboard, QrCode, User } from 'lucide-react';
 import { Brand, MAIN_CONTENT_ID, NavLinks, SkipLink, TabBar, useScrollToTopOnNavigate } from './ui/navigation';
 import type { NavItem } from './ui/navigation';
 
@@ -22,7 +22,18 @@ export const BusinessLayout = () => {
           <Link to="/comercio" className="rounded-control">
             <Brand suffix="Comercio" />
           </Link>
-          <NavLinks items={NAV_ITEMS} label="Comercio" />
+
+          <div className="flex items-center gap-3 sm:gap-4">
+            <NavLinks items={NAV_ITEMS} label="Comercio" />
+            <Link
+              to="/comunidad"
+              className="inline-flex items-center gap-1.5 rounded-control border border-line bg-bg px-3 py-1.5 text-xs font-medium transition hover:opacity-80"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Volver a la app</span>
+              <span className="sm:hidden">App</span>
+            </Link>
+          </div>
         </div>
       </header>
 
