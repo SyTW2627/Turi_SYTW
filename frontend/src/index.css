@@ -1,2 +1,277 @@
 @import "tailwindcss";
+@import "@fontsource-variable/archivo/wdth.css";
 @import "leaflet/dist/leaflet.css";
+
+/*
+ * Sistema de diseño de Turi · dirección "Altitud" (del mar a la cumbre del Teide).
+ * ÚNICO sitio donde se definen los tokens. Las pantallas usan las clases que Tailwind
+ * genera a partir de ellos (bg-surface, text-ink, rounded-card, shadow-overlay…).
+ *
+ * Modo claro/oscuro: cada color se define una sola vez con light-dark(claro, oscuro).
+ * El valor lo decide `color-scheme`, que fija <html data-theme="light|dark"> (ver
+ * ThemeProvider). Sin JavaScript se sigue la preferencia del sistema.
+ * Contrastes comprobados (WCAG 2.x): texto ≥ 4,5:1 y bordes de controles ≥ 3:1 en ambos modos.
+ */
+
+/* `dark:` de Tailwind sigue al tema elegido en la app, no solo al sistema */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme {
+  /* ---------- Tipografía: Archivo, ancho variable (62–125 %) ---------- */
+  --font-sans: "Archivo Variable", ui-sans-serif, system-ui, sans-serif;
+
+  /* Escala. El mínimo de la app es 13 px: text-xs pasa de 12 a 13 px */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.35;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.45;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.4;
+  --text-xl: 1.25rem;
+  --text-xl--line-height: 1.3;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 1.2;
+  --text-3xl: 1.875rem;
+  --text-3xl--line-height: 1.1;
+  --text-4xl: 2.25rem;
+  --text-4xl--line-height: 1.05;
+
+  /* ---------- Color: superficies y texto ---------- */
+  --color-bg: light-dark(#ffffff, #0f1714);
+  --color-surface: light-dark(#ffffff, #16211d);
+  --color-surface-muted: light-dark(#f1f5f2, #1e2b26);
+  --color-ink: light-dark(#14201b, #e9efec);
+  --color-ink-muted: light-dark(#4e5a55, #a9b8b1);
+  --color-line: light-dark(#d3dad6, #2a3a33); /* bordes decorativos */
+  --color-line-strong: light-dark(#7a8781, #687a71); /* bordes de controles (≥ 3:1 sobre bg, surface y surface-muted) */
+
+  /* Laurisilva: acción principal, éxito y XP */
+  --color-primary: light-dark(#1d5e3c, #6cc793);
+  --color-primary-hover: light-dark(#164a2f, #8ad6aa);
+  --color-on-primary: light-dark(#ffffff, #0f1714);
+  --color-primary-soft: light-dark(#e3f0e7, #1f3a2c);
+  --color-primary-soft-ink: light-dark(#1d5e3c, #a8e3c1);
+
+  /* Cono volcánico: errores, acciones destructivas */
+  --color-danger: light-dark(#b5432b, #f0957a);
+  --color-danger-hover: light-dark(#963621, #f4ab95);
+  --color-on-danger: light-dark(#ffffff, #0f1714);
+  --color-danger-soft: light-dark(#fbe9e4, #3a1f18);
+  --color-danger-soft-ink: light-dark(#8e3220, #f6b8a6);
+
+  /* Azufre: monedas */
+  --color-coin: #f2cc4b;
+  --color-coin-edge: #9c7a12; /* canto de la moneda: 3,9:1 sobre blanco */
+  --color-on-coin: light-dark(#14201b, #0f1714);
+  --color-coin-soft: light-dark(#fcf3d2, #332b12);
+  --color-coin-soft-ink: light-dark(#6b5200, #f2cc4b);
+
+  /* Atlántico: información, enlaces y foco */
+  --color-info: light-dark(#1f6390, #7db8de);
+  --color-info-soft: light-dark(#e2eef6, #142a38);
+  --color-info-soft-ink: light-dark(#1f6390, #a9d2ec);
+  --color-focus: light-dark(#1f6390, #7db8de);
+
+  /* Ocre: avisos */
+  --color-warning-soft: light-dark(#f8eedc, #3a2c12);
+  --color-warning-soft-ink: light-dark(#7a4f0f, #e9c27e);
+
+  /* Categorías de misión */
+  --color-cat-nature: light-dark(#1d5e3c, #6cc793);
+  --color-cat-culture: light-dark(#8a5a12, #e2b05a);
+  --color-cat-food: light-dark(#b5432b, #f0957a);
+  --color-cat-leisure: light-dark(#1f6390, #7db8de);
+
+  /* Altitud (solo para el progreso: XP, conquista insular) */
+  --color-alt-sea: #2c7da0;
+  --color-alt-laurel: #3e8e5a;
+  --color-alt-cone: #c9852b;
+  --color-alt-pumice: #d9d2c5;
+  --color-alt-summit: #ffffff;
+  --color-contour: light-dark(#bfd3c6, #2c4339);
+
+  --color-scrim: light-dark(rgb(15 23 20 / 0.55), rgb(0 0 0 / 0.65));
+
+  /* ---------- Radios ---------- */
+  --radius-control: 0.75rem; /* botones, campos */
+  --radius-card: 0.75rem; /* tarjetas */
+  --radius-sheet: 1.25rem; /* modales y hojas inferiores */
+  --radius-pill: 9999px;
+
+  /* ---------- Sombras: solo para lo que flota sobre la página ---------- */
+  --shadow-overlay: 0 12px 32px light-dark(rgb(20 32 27 / 0.18), rgb(0 0 0 / 0.5));
+
+  /* ---------- Movimiento ---------- */
+  --ease-standard: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-fade-in: fade-in 160ms var(--ease-standard) both;
+  --animate-scale-in: scale-in 200ms var(--ease-standard) both;
+  --animate-sheet-up: sheet-up 240ms var(--ease-standard) both;
+  --animate-toast-in: toast-in 220ms var(--ease-standard) both;
+
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  /* Los diálogos nunca arrancan invisibles (opacidad 0): así se ven desde el primer fotograma */
+  @keyframes scale-in {
+    from { opacity: 0.6; transform: scale(0.96); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  @keyframes sheet-up {
+    from { opacity: 0.6; transform: translateY(24px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes toast-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+
+/* Medidas de layout que usan los componentes (no generan clases) */
+:root {
+  --header-h: 3.5rem;
+  --tabbar-h: 4.25rem;
+  /* Hueco que ocupa la barra inferior (solo existe por debajo de 768 px) */
+  --tabbar-space: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+}
+@media (width >= 48rem) {
+  :root {
+    --tabbar-space: 0px;
+  }
+}
+
+/* Alto útil entre la cabecera y la barra inferior: para pantallas a sangre (mapa, cámara) */
+@utility h-app {
+  height: calc(100dvh - var(--header-h) - var(--tabbar-space));
+}
+
+/*
+ * Leaflet con los tokens. Va sin capa, igual que leaflet.css, para poder ganarle;
+ * por eso solo toca las piezas de Leaflet (contenedor, controles y ventana emergente).
+ */
+.leaflet-container {
+  background: var(--color-surface-muted);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+}
+.leaflet-bar a,
+.leaflet-bar a:hover {
+  width: 2.5rem;
+  height: 2.5rem;
+  line-height: 2.5rem;
+  background-color: var(--color-surface);
+  border-bottom-color: var(--color-line);
+  color: var(--color-ink);
+}
+.leaflet-bar a:hover {
+  background-color: var(--color-surface-muted);
+}
+.leaflet-touch .leaflet-bar {
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+.leaflet-container .leaflet-control-attribution {
+  background: var(--color-surface);
+  color: var(--color-ink-muted);
+  font-size: 0.6875rem;
+}
+.leaflet-container .leaflet-control-attribution a {
+  color: var(--color-info);
+}
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-overlay);
+}
+.leaflet-popup-content-wrapper {
+  border-radius: var(--radius-card);
+}
+.leaflet-popup-content {
+  margin: 1rem;
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+}
+.leaflet-container a.leaflet-popup-close-button {
+  width: 2rem;
+  height: 2rem;
+  font: 1.25rem/2rem var(--font-sans);
+  color: var(--color-ink-muted);
+}
+.leaflet-container a.leaflet-popup-close-button:hover {
+  color: var(--color-ink);
+}
+/* Pines de misión (L.divIcon): sin el recuadro blanco de leaflet-div-icon */
+.turi-pin {
+  background: none;
+  border: 0;
+  filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.3));
+}
+/* Mapa oscuro en modo oscuro: invierte las teselas y devuelve los tonos a su sitio */
+[data-theme="dark"] .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9);
+}
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background-color: var(--color-bg);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+
+  /* Foco visible y consistente en toda la app (WCAG 2.4.7) */
+  :focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background-color: var(--color-primary-soft);
+    color: var(--color-primary-soft-ink);
+  }
+
+  /* Respeta "reducir movimiento" del sistema en toda la app */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

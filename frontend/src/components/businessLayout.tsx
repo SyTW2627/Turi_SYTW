@@ -1,110 +1,47 @@
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { useDispatch } from 'react-redux';
-import axios from 'axios';
-import {
-  Store,
-  LayoutDashboard,
-  QrCode,
-  Gift,
-  User,
-  LogOut,
-  ArrowLeft,
-} from 'lucide-react';
-import { logoutSuccess } from '../store/slices/authSlice';
+import { Link, Outlet } from 'react-router-dom';
+import { ArrowLeft, Gift, LayoutDashboard, QrCode, User } from 'lucide-react';
+import { Brand, MAIN_CONTENT_ID, NavLinks, SkipLink, TabBar, useScrollToTopOnNavigate } from './ui/navigation';
+import type { NavItem } from './ui/navigation';
 
+const NAV_ITEMS: NavItem[] = [
+  { to: '/comercio', label: 'Panel', icon: LayoutDashboard },
+  { to: '/comercio/validar', label: 'Validar QR', icon: QrCode },
+  { to: '/comercio/recompensas', label: 'Ofertas', icon: Gift },
+  { to: '/comercio/perfil', label: 'Perfil', icon: User },
+];
+
+/** Layout del comercio: misma estructura que el del jugador, con su propia navegación. */
 export const BusinessLayout = () => {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const dispatch = useDispatch();
-
-  const isMainDashboard = location.pathname === '/comercio';
-
-  const handleLogout = async () => {
-    try {
-      await axios.post('/api/auth/logout');
-    } catch (err) {
-      console.error('Error al cerrar sesión:', err);
-    } finally {
-      dispatch(logoutSuccess());
-      navigate('/login');
-    }
-  };
-
-  const navItems = [
-    { path: '/comercio', label: 'Panel', icon: LayoutDashboard },
-    { path: '/comercio/validar', label: 'Validar QR', icon: QrCode },
-    { path: '/comercio/recompensas', label: 'Ofertas', icon: Gift },
-    { path: '/comercio/perfil', label: 'Perfil', icon: User },
-  ];
+  useScrollToTopOnNavigate();
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
-      {/* Barra superior de navegación para comercios */}
-      <header className="sticky top-0 z-40 bg-white border-b border-slate-200 px-4 sm:px-6 py-3">
-        <div className="max-w-5xl mx-auto flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            {!isMainDashboard && (
-              <button
-                type="button"
-                onClick={() => navigate('/comercio')}
-                aria-label="Volver al panel del comercio"
-                className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
-              >
-                <ArrowLeft size={18} />
-              </button>
-            )}
+    <div className="min-h-dvh bg-bg">
+      <SkipLink />
+      <header className="sticky top-0 z-30 border-b border-line bg-surface">
+        <div className="mx-auto flex h-(--header-h) max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
+          <Link to="/comercio" className="rounded-control">
+            <Brand suffix="Comercio" />
+          </Link>
 
-            <button
-              type="button"
-              onClick={() => navigate('/comercio')}
-              className="flex items-center gap-2 text-slate-900 font-extrabold text-base sm:text-lg"
+          <div className="flex items-center gap-3 sm:gap-4">
+            <NavLinks items={NAV_ITEMS} label="Comercio" />
+            <Link
+              to="/comunidad"
+              className="inline-flex items-center gap-1.5 rounded-control border border-line bg-bg px-3 py-1.5 text-xs font-medium transition hover:opacity-80"
             >
-              <div className="bg-blue-600 text-white p-1.5 rounded-lg">
-                <Store size={18} aria-hidden="true" />
-              </div>
-              <span className="hidden sm:inline">TuriComercio</span>
-            </button>
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Volver a la app</span>
+              <span className="sm:hidden">App</span>
+            </Link>
           </div>
-
-          {/* Enlaces centrales */}
-          <nav aria-label="Navegación de comercio" className="flex items-center gap-1 sm:gap-2">
-            {navItems.map(({ path, label, icon: Icon }) => {
-              const isActive = location.pathname === path;
-              return (
-                <button
-                  key={path}
-                  type="button"
-                  onClick={() => navigate(path)}
-                  className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 ${
-                    isActive
-                      ? 'bg-blue-50 text-blue-700'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                  }`}
-                >
-                  <Icon size={16} aria-hidden="true" />
-                  <span className="hidden md:inline">{label}</span>
-                </button>
-              );
-            })}
-          </nav>
-
-          {/* Botón Cerrar Sesión */}
-          <button
-            type="button"
-            onClick={handleLogout}
-            aria-label="Cerrar sesión"
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold text-red-600 bg-red-50 hover:bg-red-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
-          >
-            <LogOut size={16} aria-hidden="true" />
-            <span className="hidden sm:inline">Salir</span>
-          </button>
         </div>
       </header>
 
-      {/* Contenido de cada pantalla de comercio */}
-      <main className="flex-1">
+      <main id={MAIN_CONTENT_ID} tabIndex={-1} className="pb-(--tabbar-space) focus:outline-none">
         <Outlet />
       </main>
+
+      <TabBar items={NAV_ITEMS} label="Comercio" />
     </div>
   );
 };

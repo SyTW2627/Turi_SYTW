@@ -21,8 +21,8 @@ export const createReward = async (req: AuthRequest, res: Response): Promise<voi
   try {
     const { title, description, costInCoins, stock, businessId, category } = req.body;
 
-    if (!title || !costInCoins || stock === undefined) {
-      res.status(400).json({ success: false, message: 'Faltan campos obligatorios' });
+    if (!title?.trim() || !description?.trim() || costInCoins === undefined || stock === undefined) {
+      res.status(400).json({ success: false, message: 'Faltan campos obligatorios (título, descripción, coste o stock)' });
       return;
     }
 
@@ -41,10 +41,10 @@ export const createReward = async (req: AuthRequest, res: Response): Promise<voi
 
     const newReward = await Reward.create({
       businessId: targetBusinessId,
-      title,
-      description,
-      costInCoins,
-      stock,
+      title: title.trim(),
+      description: description.trim(),
+      costInCoins: Number(costInCoins),
+      stock: Number(stock),
       category: category || 'Gastronomía',
       isActive: true
     });
@@ -55,6 +55,10 @@ export const createReward = async (req: AuthRequest, res: Response): Promise<voi
       data: newReward
     });
   } catch (error) {
+    if (error instanceof mongoose.Error.ValidationError) {
+      res.status(400).json({ success: false, message: 'Datos de la recompensa no válidos' });
+      return;
+    }
     console.error('Error en createReward:', error);
     res.status(500).json({ success: false, message: 'Error al crear la recompensa' });
   }
@@ -69,7 +73,10 @@ export const getAllRewardsAdmin = async (req: AuthRequest, res: Response): Promi
       return;
     }
 
-    const rewards = await Reward.find(scope).sort({ createdAt: -1 });
+    const rewards = await Reward.find(scope)
+      .populate('businessId', 'name municipality')
+      .sort({ createdAt: -1 });
+
     res.status(200).json({ success: true, data: rewards });
   } catch (error) {
     console.error('Error en getAllRewardsAdmin:', error);
@@ -80,7 +87,6 @@ export const getAllRewardsAdmin = async (req: AuthRequest, res: Response): Promi
 // 3. Editar una recompensa existente
 export const updateReward = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
-    // La ruta '/rewards/:id' siempre incluye el id (noUncheckedIndexedAccess lo tipa como posible undefined)
     const id = req.params.id as string;
 
     const scope = await getBusinessScope(req);
@@ -89,9 +95,7 @@ export const updateReward = async (req: AuthRequest, res: Response): Promise<voi
       return;
     }
 
-    // Solo estos campos se pueden editar (mismo patrón que createReward)
     const { title, description, costInCoins, stock, isActive, category } = req.body;
-    // El filtro incluye el comercio: una recompensa ajena se trata como inexistente
     const updatedReward = await Reward.findOneAndUpdate(
       { _id: id, ...scope },
       { title, description, costInCoins, stock, isActive, category },
@@ -141,14 +145,12 @@ export const validateCoupon = async (req: AuthRequest, res: Response): Promise<v
       return;
     }
 
-    // Un comercio solo puede canjear cupones de sus propias recompensas
     const rewardBusinessId = coupon.rewardId.businessId;
     if (scope.businessId && !scope.businessId.equals(rewardBusinessId)) {
       res.status(403).json({ success: false, message: 'Este cupón no pertenece a tu comercio' });
       return;
     }
 
-    // Canje atómico: solo si sigue 'Activo' (dos escaneos a la vez no pueden canjearlo dos veces)
     const redeemed = await Coupon.findOneAndUpdate(
       { _id: coupon._id, status: 'Activo' },
       { status: 'Reclamado', redeemedAt: new Date() },
@@ -173,5 +175,85 @@ export const validateCoupon = async (req: AuthRequest, res: Response): Promise<v
   } catch (error) {
     console.error('Error en validateCoupon:', error);
     res.status(500).json({ success: false, message: 'Error al validar el cupón' });
+  }
+};
+
+// 5. Estadísticas para BusinessDashboard (comercio: las suyas; admin: globales)
+export const getBusinessStats = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const scope = await getBusinessScope(req);
+    if (!scope) {
+      res.status(403).json({ success: false, message: NO_BUSINESS_MESSAGE });
+      return;
+    }
+
+    // Vista específica de un comercio
+    if (scope.businessId) {
+      const [business, rewards] = await Promise.all([
+        Business.findById(scope.businessId).select('name municipality address totalScannedCoupons'),
+        Reward.find({ businessId: scope.businessId }).select('_id isActive stock')
+      ]);
+
+      const rewardIds = rewards.map((r) => r._id);
+      const [redeemedCoupons, activeCoupons] = await Promise.all([
+        Coupon.countDocuments({ rewardId: { $in: rewardIds }, status: 'Reclamado' }),
+        Coupon.countDocuments({ rewardId: { $in: rewardIds }, status: 'Activo' })
+      ]);
+
+      res.status(200).json({
+        success: true,
+        data: {
+          business,
+          totalRewards: rewards.length,
+          activeRewards: rewards.filter((r) => r.isActive && r.stock > 0).length,
+          redeemedCoupons,
+          activeCoupons
+        }
+      });
+      return;
+    }
+
+    // Vista global si accede un administrador
+    const [totalRewards, activeRewards, redeemedCoupons, activeCoupons] = await Promise.all([
+      Reward.countDocuments(),
+      Reward.countDocuments({ isActive: true, stock: { $gt: 0 } }),
+      Coupon.countDocuments({ status: 'Reclamado' }),
+      Coupon.countDocuments({ status: 'Activo' })
+    ]);
+
+    res.status(200).json({
+      success: true,
+      data: {
+        business: null,
+        totalRewards,
+        activeRewards,
+        redeemedCoupons,
+        activeCoupons
+      }
+    });
+  } catch (error) {
+    console.error('Error en getBusinessStats:', error);
+    res.status(500).json({ success: false, message: 'Error al obtener estadísticas del comercio' });
+  }
+};
+
+// 6. Listado de comercios (para selector en vista admin)
+export const getAllBusinesses = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const scope = await getBusinessScope(req);
+    if (!scope) {
+      res.status(403).json({ success: false, message: NO_BUSINESS_MESSAGE });
+      return;
+    }
+
+    const filter = scope.businessId ? { _id: scope.businessId } : {};
+    const businesses = await Business.find(filter)
+      .select('_id name municipality address')
+      .sort({ name: 1 });
+
+    res.status(200).json({ success: true, data: businesses });
+  } catch (error) {
+    console.error('Error en getAllBusinesses:', error);
+    res.status(500).json({ success: false, message: 'Error al obtener el listado de comercios' });
   }
 };

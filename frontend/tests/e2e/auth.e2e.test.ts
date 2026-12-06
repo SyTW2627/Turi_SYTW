@@ -24,7 +24,7 @@ describe('E2E: Autenticación y Control de Rutas', () => {
     expect(await driver.getCurrentUrl()).toContain('/login');
   }, 20000);
 
-  it('debe mostrar una alerta de error con credenciales incorrectas', async () => {
+  it('debe mostrar un mensaje de error con credenciales incorrectas', async () => {
     await driver.get(`${BASE_URL}/login`);
 
     const emailInput = await driver.wait(until.elementLocated(By.css('input[type="email"]')), 5000);
@@ -32,12 +32,9 @@ describe('E2E: Autenticación y Control de Rutas', () => {
     await driver.findElement(By.css('input[type="password"]')).sendKeys('wrongpass');
     await driver.findElement(By.css('button[type="submit"]')).click();
 
-    await driver.wait(until.alertIsPresent(), 5000);
-    const alert = await driver.switchTo().alert();
-    const alertText = await alert.getText();
-    await alert.accept();
-
-    expect(alertText).toContain('Error al iniciar sesión');
+    // El error se muestra en la página (role="alert"), no en un alert() del navegador
+    const errorMessage = await driver.wait(until.elementLocated(By.css('[role="alert"]')), 5000);
+    expect(await errorMessage.getText()).toContain('Error al iniciar sesión');
     expect(await driver.getCurrentUrl()).toContain('/login');
   }, 20000);
 

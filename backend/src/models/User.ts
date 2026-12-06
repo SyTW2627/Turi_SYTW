@@ -43,15 +43,12 @@ const UserSchema: Schema = new Schema({
     enum: ['tourist', 'admin', 'business'],
     default: 'tourist'
   },
-  // Solo para usuarios con rol 'business': el comercio que gestionan
   businessId: { type: Schema.Types.ObjectId, ref: 'Business' },
   completedMissions: [{ type: Schema.Types.ObjectId, ref: 'Mission' }]
 }, {
   timestamps: true,
-  // El hash de la contraseña nunca debe salir en una respuesta JSON
   toJSON: {
     transform: (_doc, ret) => {
-      // Devuelve una copia sin el hash (delete no está permitido sobre un campo obligatorio)
       const { passwordHash: _passwordHash, ...safeUser } = ret;
       return safeUser;
     }

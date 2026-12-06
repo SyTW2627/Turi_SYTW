@@ -24,7 +24,7 @@ describe('E2E: Tienda de Recompensas y Monedero', () => {
 
     // Comprobar tarjeta de saldo y título del catálogo
     const balanceLabel = await driver.wait(
-      until.elementLocated(By.xpath("//*[contains(text(), 'SALDO DISPONIBLE')]")),
+      until.elementLocated(By.xpath("//*[contains(text(), 'Saldo disponible')]")),
       5000
     );
     expect(await balanceLabel.isDisplayed()).toBe(true);

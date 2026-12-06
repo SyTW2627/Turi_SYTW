@@ -3,7 +3,9 @@ import {
   createReward, 
   getAllRewardsAdmin, 
   updateReward, 
-  validateCoupon 
+  validateCoupon,
+  getBusinessStats,
+  getAllBusinesses
 } from '../controllers/adminController.js';
 import { authenticate, checkRole } from '../middlewares/authMiddleware.js';
 
@@ -11,6 +13,10 @@ const router = Router();
 
 // Solo administradores y comercios pueden gestionar recompensas y validar cupones
 router.use(authenticate, checkRole(['admin', 'business']));
+
+// Panel y Comercios
+router.get('/business/stats', getBusinessStats);
+router.get('/businesses', getAllBusinesses);
 
 // Gestión de Recompensas
 router.post('/rewards', createReward);
