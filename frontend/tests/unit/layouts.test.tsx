@@ -1,18 +1,31 @@
+import '@testing-library/jest-dom/vitest';
 import { describe, it, expect } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { Provider } from 'react-redux';
+import { configureStore, type Store } from '@reduxjs/toolkit';
 import MainLayout from '../../src/components/mainLayout';
 import { BusinessLayout } from '../../src/components/businessLayout';
+import { store } from '../../src/store';
 
-const renderMain = (path: string) =>
+const createRoleStore = (role: 'tourist' | 'business' | 'admin'): Store =>
+  configureStore({
+    reducer: {
+      auth: () => ({ isAuthenticated: true, role }),
+    },
+  });
+
+const renderMain = (path: string, customStore: Store = store) =>
   render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route element={<MainLayout />}>
-          <Route path="*" element={<h1>Pantalla</h1>} />
-        </Route>
-      </Routes>
-    </MemoryRouter>,
+    <Provider store={customStore}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route element={<MainLayout />}>
+            <Route path="*" element={<h1>Pantalla</h1>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </Provider>,
   );
 
 const renderBusiness = (path: string) =>
@@ -56,6 +69,22 @@ describe('MainLayout', () => {
     expect(skip).toHaveAttribute('href', '#contenido');
     expect(screen.getByRole('main')).toHaveAttribute('id', 'contenido');
   });
+
+  it('muestra el enlace Panel solo para roles business y admin', () => {
+    const { unmount } = renderMain('/mapa', createRoleStore('business'));
+    const [businessHeader] = screen.getAllByRole('navigation', { name: 'Principal' });
+    expect(within(businessHeader).getByRole('link', { name: 'Panel' })).toHaveAttribute('href', '/comercio');
+    unmount();
+
+    const { unmount: unmountAdmin } = renderMain('/mapa', createRoleStore('admin'));
+    const [adminHeader] = screen.getAllByRole('navigation', { name: 'Principal' });
+    expect(within(adminHeader).getByRole('link', { name: 'Panel' })).toHaveAttribute('href', '/comercio');
+    unmountAdmin();
+
+    renderMain('/mapa', createRoleStore('tourist'));
+    const [touristHeader] = screen.getAllByRole('navigation', { name: 'Principal' });
+    expect(within(touristHeader).queryByRole('link', { name: 'Panel' })).toBeNull();
+  });
 });
 
 describe('BusinessLayout', () => {
@@ -65,5 +94,10 @@ describe('BusinessLayout', () => {
 
     expect(within(header).getByRole('link', { name: 'Validar QR' })).toHaveAttribute('aria-current', 'page');
     expect(within(header).getByRole('link', { name: 'Panel' })).not.toHaveAttribute('aria-current');
+  });
+
+  it('incluye un enlace en la cabecera para volver a /comunidad', () => {
+    renderBusiness('/comercio');
+    expect(screen.getByRole('link', { name: /Volver a la app/i })).toHaveAttribute('href', '/comunidad');
   });
 });
