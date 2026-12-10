@@ -42,11 +42,13 @@ export interface AltitudeProgressProps {
   label: string;
   /** Lectura para lectores de pantalla, p. ej. "1.250 de 3.250 XP". */
   valueText?: string;
+  /** Versión baja para barras flotantes, p. ej. la tarjeta del jugador en el mapa: 16 px en móvil y 28 px desde 768 px. */
+  compact?: boolean;
   className?: string;
 }
 
 /** Barra de progreso con forma de montaña: se rellena con los colores del relieve al acercarse a la cumbre. */
-export function AltitudeProgress({ value, max, label, valueText, className }: AltitudeProgressProps) {
+export function AltitudeProgress({ value, max, label, valueText, compact = false, className }: AltitudeProgressProps) {
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const clamped = Math.min(Math.max(value, 0), Math.max(max, 0));
   const ratio = max > 0 ? clamped / max : 0;
@@ -63,7 +65,7 @@ export function AltitudeProgress({ value, max, label, valueText, className }: Al
       aria-valuetext={valueText}
       className={cn('relative block', className)}
     >
-      <svg viewBox="0 0 300 52" preserveAspectRatio="none" aria-hidden="true" className="block h-13 w-full">
+      <svg viewBox="0 0 300 52" preserveAspectRatio="none" aria-hidden="true" className={cn('block w-full', compact ? 'h-4 md:h-7' : 'h-13')}>
         <defs>
           <linearGradient id={`${id}-relief`} gradientUnits="userSpaceOnUse" x1="0" y1="52" x2="0" y2="2">
             {HYPSOMETRIC_STOPS.map(([offset, color]) => (

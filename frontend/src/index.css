@@ -211,6 +211,47 @@
   border: 0;
   filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.3));
 }
+/* Ubicación del jugador: punto Atlántico con borde blanco y un halo que late
+   (el latido se apaga con "reducir movimiento", regla global de la capa base) */
+.turi-user-location {
+  background: none;
+  border: 0;
+}
+.turi-user-location-dot {
+  position: relative;
+  display: block;
+  width: 22px;
+  height: 22px;
+  border: 3px solid #fff;
+  border-radius: 9999px;
+  background: var(--color-info);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+}
+.turi-user-location-dot::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 9999px;
+  background: var(--color-info);
+  opacity: 0.35;
+  animation: turi-user-pulse 2s ease-out infinite;
+}
+@keyframes turi-user-pulse {
+  from { transform: scale(1); opacity: 0.35; }
+  to { transform: scale(2.6); opacity: 0; }
+}
+/* Círculo de precisión del GPS (Leaflet pone el color como atributo SVG, que no admite variables) */
+.turi-user-accuracy {
+  stroke: var(--color-info);
+  fill: var(--color-info);
+  fill-opacity: 0.1;
+}
+/* Mapa de misiones en móvil: arriba flotan el jugador y los filtros; se hace zoom con los dedos */
+@media (width < 48rem) {
+  .turi-map .leaflet-control-zoom {
+    display: none;
+  }
+}
 /* Mapa oscuro en modo oscuro: invierte las teselas y devuelve los tonos a su sitio */
 [data-theme="dark"] .leaflet-tile-pane {
   filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9);
