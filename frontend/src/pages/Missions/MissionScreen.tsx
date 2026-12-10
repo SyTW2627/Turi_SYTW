@@ -4,14 +4,13 @@ import { useDispatch, useSelector } from 'react-redux';
 import axios from 'axios';
 import { setMissions, type IMission } from '../../store/slices/missionsSlice';
 import type { RootState, AppDispatch } from '../../store';
-import { ChevronRight, MapPin, Search, SearchX, Store } from 'lucide-react';
+import { ChevronRight, Search, SearchX } from 'lucide-react';
 import { PageContainer, PageHeader } from '../../components/ui/page';
 import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/field';
 import { cardClass } from '../../components/ui/card';
-import { CoinBadge, XpBadge } from '../../components/ui/badge';
-import { CategoryIcon, CategoryLabel } from '../../components/ui/category';
 import { EmptyState, ErrorState, Skeleton } from '../../components/ui/feedback';
+import { MissionSummary } from '../../components/missionSummary';
 
 /** Esqueleto con la forma de una tarjeta de misión. */
 const MissionSkeleton = () => (
@@ -32,26 +31,7 @@ const MissionCard = ({ mission }: { mission: IMission }) => (
       state={{ openMissionId: mission._id }}
       className={`${cardClass({ interactive: true })} flex items-center gap-4 p-4`}
     >
-      <CategoryIcon category={mission.category} />
-
-      <div className="min-w-0 flex-1">
-        <CategoryLabel category={mission.category} />
-        <h2 className="line-clamp-2 font-bold leading-snug">{mission.title}</h2>
-        <p className="mt-0.5 flex items-center gap-1 text-sm text-ink-muted">
-          <MapPin size={14} className="shrink-0" />
-          {mission.municipality}
-        </p>
-        {mission.sponsorId?.name && (
-          <p className="flex items-center gap-1 text-sm text-ink-muted">
-            <Store size={14} className="shrink-0" />
-            {mission.sponsorId.name}
-          </p>
-        )}
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          <XpBadge value={mission.xpReward} />
-          <CoinBadge value={mission.coinReward} />
-        </div>
-      </div>
+      <MissionSummary mission={mission} />
 
       <ChevronRight size={20} className="shrink-0 text-ink-muted" />
     </Link>
