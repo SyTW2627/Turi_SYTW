@@ -28,15 +28,17 @@ const renderMain = (path: string, customStore: Store = store) =>
     </Provider>,
   );
 
-const renderBusiness = (path: string) =>
+const renderBusiness = (path: string, customStore: Store = store) =>
   render(
-    <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route element={<BusinessLayout />}>
-          <Route path="*" element={<h1>Pantalla</h1>} />
-        </Route>
-      </Routes>
-    </MemoryRouter>,
+    <Provider store={customStore}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route element={<BusinessLayout />}>
+            <Route path="*" element={<h1>Pantalla</h1>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </Provider>,
   );
 
 describe('MainLayout', () => {
@@ -89,15 +91,19 @@ describe('MainLayout', () => {
 
 describe('BusinessLayout', () => {
   it('marca solo la sección actual (Panel no queda activo en sus subrutas)', () => {
-    renderBusiness('/comercio/validar');
+    renderBusiness('/comercio/validar', createRoleStore('business'));
     const [header] = screen.getAllByRole('navigation', { name: 'Comercio' });
 
     expect(within(header).getByRole('link', { name: 'Validar QR' })).toHaveAttribute('aria-current', 'page');
     expect(within(header).getByRole('link', { name: 'Panel' })).not.toHaveAttribute('aria-current');
   });
 
-  it('incluye un enlace en la cabecera para volver a /comunidad', () => {
-    renderBusiness('/comercio');
+  it('muestra el enlace para volver a /comunidad solo para rol admin', () => {
+    const { unmount } = renderBusiness('/comercio', createRoleStore('admin'));
     expect(screen.getByRole('link', { name: /Volver a la app/i })).toHaveAttribute('href', '/comunidad');
+    unmount();
+
+    renderBusiness('/comercio', createRoleStore('business'));
+    expect(screen.queryByRole('link', { name: /Volver a la app/i })).toBeNull();
   });
 });
