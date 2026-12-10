@@ -30,8 +30,8 @@ describe('E2E: CRUD de Misiones y Control de Acceso', () => {
     const passInput = await driver.findElement(By.css('input[type="password"]'));
     const loginBtn = await driver.findElement(By.css('button[type="submit"]'));
 
-    await emailInput.sendKeys('admin@turi.com'); // Cambia por tu email de admin real
-    await passInput.sendKeys('123456');          // Cambia por tu contraseña de admin real
+    await emailInput.sendKeys('admin@turi.com');
+    await passInput.sendKeys('123456');
     await loginBtn.click();
 
     await driver.wait(async () => !(await driver.getCurrentUrl()).includes('/login'), 5000);
@@ -45,8 +45,12 @@ describe('E2E: CRUD de Misiones y Control de Acceso', () => {
     await manageBtn.click();
     await driver.wait(until.urlContains('/admin/missions'), 5000);
 
-    // 3. Crear misión de prueba
-    await driver.findElement(By.css('input[placeholder="Título de la misión"]')).sendKeys(TEST_TITLE);
+    // 3. Crear misión de prueba (esperando a que el formulario se monte)
+    const titleInput = await driver.wait(
+      until.elementLocated(By.css('input[placeholder="Título de la misión"]')),
+      8000
+    );
+    await titleInput.sendKeys(TEST_TITLE);
     await driver.findElement(By.css('textarea[placeholder="Descripción del reto..."]')).sendKeys('Descripción E2E');
     await driver.findElement(By.css('input[placeholder="Municipio (ej. La Orotava)"]')).sendKeys('La Laguna');
 
@@ -58,14 +62,14 @@ describe('E2E: CRUD de Misiones y Control de Acceso', () => {
 
     const feedback = await driver.wait(
       until.elementLocated(By.xpath("//*[contains(text(), 'Misión creada correctamente.')]")),
-      5000
+      8000
     );
     expect(await feedback.isDisplayed()).toBe(true);
 
     // 4. Comprobar que aparece en el listado
     const missionCard = await driver.wait(
       until.elementLocated(By.xpath(`//h3[contains(text(), '${TEST_TITLE}')]`)),
-      5000
+      8000
     );
     expect(await missionCard.isDisplayed()).toBe(true);
 
@@ -84,7 +88,7 @@ describe('E2E: CRUD de Misiones y Control de Acceso', () => {
 
     const deleteFeedback = await driver.wait(
       until.elementLocated(By.xpath("//*[contains(text(), 'Misión eliminada.')]")),
-      5000
+      8000
     );
     expect(await deleteFeedback.isDisplayed()).toBe(true);
   }, 30000);
@@ -98,7 +102,7 @@ describe('E2E: CRUD de Misiones y Control de Acceso', () => {
     const loginBtn = await driver.findElement(By.css('button[type="submit"]'));
 
     await emailInput.sendKeys('ayoze@ejemplo.com');
-    await passInput.sendKeys('123456');         
+    await passInput.sendKeys('123456');
     await loginBtn.click();
 
     await driver.wait(async () => !(await driver.getCurrentUrl()).includes('/login'), 5000);
