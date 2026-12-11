@@ -41,6 +41,7 @@
     "@types/selenium-webdriver": "^4.35.7",
     "@vitejs/plugin-basic-ssl": "^2.3.0",
     "@vitejs/plugin-react": "^6.1.2",
+    "@vitest/coverage-v8": "^5.1.2",
     "chromedriver": "^157.0.2",
     "eslint": "^10.13.0",
     "eslint-plugin-react-hooks": "^7.1.1",

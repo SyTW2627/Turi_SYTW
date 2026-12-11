@@ -77,10 +77,24 @@ jobs:
       - name: Build (tsc + vite)
         run: npm run build
 
-      # Solo tests unitarios: los e2e van en su propio job (necesitan la app levantada)
+      # Solo tests unitarios: los e2e (Selenium) requieren la app levantada
       - name: Tests unitarios (Vitest)
         run: npm run test:unit
 
+      # Solo tests unitarios: los e2e van en su propio job (necesitan la app levantada)
+      - name: Tests unitarios con cobertura (Vitest)
+        run: npx vitest run tests/unit --coverage --coverage.reporter=text --coverage.reporter=lcov
+
+      - name: Subir cobertura a Codecov
+        uses: codecov/codecov-action@v5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./frontend/coverage/lcov.info
+          flags: frontend
+          fail_ci_if_error: true
+      # Solo tests unitarios: los e2e van en su propio job (necesitan la app levantada)
+      - name: Tests unitarios (Vitest)
+        run: npm run test:unit
   e2e:
     name: E2E (Selenium + Chrome)
     runs-on: ubuntu-latest
