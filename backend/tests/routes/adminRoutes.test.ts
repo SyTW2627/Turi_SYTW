@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
 import request from 'supertest';
 import express from 'express';
 import cookieParser from 'cookie-parser';
@@ -238,6 +238,20 @@ describe('POST /api/admin/coupons/validate', () => {
     expect(responses.map((r) => r.status).sort()).toEqual([200, 400]);
     expect((await Business.findById(business._id))?.totalScannedCoupons).toBe(1);
   });
+
+  it('devuelve 400 con el estado actual si el cupón ya estaba reclamado antes de escanear', async () => {
+    const { business, cookie } = await createBusinessOwner();
+    const coupon = await createCoupon((await createReward(business._id))._id, 'qr-ya-usado');
+    await Coupon.updateOne({ _id: coupon._id }, { status: 'Reclamado' });
+
+    const res = await request(app)
+      .post('/api/admin/coupons/validate')
+      .set('Cookie', cookie)
+      .send({ qrCode: 'qr-ya-usado' });
+
+    expect(res.status).toBe(400);
+    expect(res.body.message).toContain('Reclamado');
+  });
 });
 
 describe('DELETE /api/admin/rewards/:id', () => {
@@ -287,5 +301,166 @@ describe('GET /api/admin/businesses y /api/admin/business/stats', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
+  });
+});
+
+describe('Cobertura extra en /api/admin', () => {
+  it('POST /rewards devuelve 400 si faltan campos obligatorios', async () => {
+    const { cookie } = await createBusinessOwner();
+
+    const res = await request(app)
+      .post('/api/admin/rewards')
+      .set('Cookie', cookie)
+      .send({ title: 'Sin descripción' });
+
+    expect(res.status).toBe(400);
+  });
+
+  it('POST /rewards devuelve 403 a un comercio sin negocio vinculado', async () => {
+    const res = await request(app)
+      .post('/api/admin/rewards')
+      .set('Cookie', authCookie(someUserId(), 'business'))
+      .send({ title: 'Café', description: 'Desc', costInCoins: 10, stock: 5 });
+
+    expect(res.status).toBe(403);
+  });
+
+  it('POST /rewards devuelve 400 si falla la validación de Mongoose', async () => {
+    const { cookie } = await createBusinessOwner();
+
+    const res = await request(app)
+      .post('/api/admin/rewards')
+      .set('Cookie', cookie)
+      .send({ title: 'Café', description: 'Desc', costInCoins: 10, stock: 5, category: 'NoExiste' });
+
+    expect(res.status).toBe(400);
+  });
+
+  it('PUT /rewards/:id devuelve 403 a un comercio sin negocio vinculado', async () => {
+    const reward = await createReward((await createBusiness())._id);
+
+    const res = await request(app)
+      .put(`/api/admin/rewards/${reward._id}`)
+      .set('Cookie', authCookie(someUserId(), 'business'))
+      .send({ title: 'Nuevo' });
+
+    expect(res.status).toBe(403);
+  });
+
+  it('POST /coupons/validate devuelve 400 si falta qrCode, 403 sin negocio y 404 si no existe', async () => {
+    const { cookie } = await createBusinessOwner();
+
+    const noQr = await request(app)
+      .post('/api/admin/coupons/validate')
+      .set('Cookie', cookie)
+      .send({});
+    expect(noQr.status).toBe(400);
+
+    const noBiz = await request(app)
+      .post('/api/admin/coupons/validate')
+      .set('Cookie', authCookie(someUserId(), 'business'))
+      .send({ qrCode: 'qr-fake' });
+    expect(noBiz.status).toBe(403);
+
+    const notFound = await request(app)
+      .post('/api/admin/coupons/validate')
+      .set('Cookie', cookie)
+      .send({ qrCode: 'qr-inexistente' });
+    expect(notFound.status).toBe(404);
+  });
+
+  it('GET /business/stats devuelve estadísticas globales para admin y 403 sin negocio', async () => {
+    const business = await createBusiness();
+    await createReward(business._id);
+
+    const adminRes = await request(app)
+      .get('/api/admin/business/stats')
+      .set('Cookie', authCookie(someUserId(), 'admin'));
+    expect(adminRes.status).toBe(200);
+    expect(adminRes.body.data.business).toBeNull();
+    expect(adminRes.body.data.totalRewards).toBe(1);
+
+    const noBizRes = await request(app)
+      .get('/api/admin/business/stats')
+      .set('Cookie', authCookie(someUserId(), 'business'));
+    expect(noBizRes.status).toBe(403);
+  });
+
+  it('GET /businesses devuelve solo su comercio a un business y 403 si no tiene negocio', async () => {
+    const { business, cookie } = await createBusinessOwner();
+    await createBusiness();
+
+    const bizRes = await request(app).get('/api/admin/businesses').set('Cookie', cookie);
+    expect(bizRes.status).toBe(200);
+    expect(bizRes.body.data).toHaveLength(1);
+    expect(bizRes.body.data[0]._id).toBe(business._id.toString());
+
+    const noBizRes = await request(app)
+      .get('/api/admin/businesses')
+      .set('Cookie', authCookie(someUserId(), 'business'));
+    expect(noBizRes.status).toBe(403);
+  });
+});
+
+describe('Errores 500 en /api/admin (bloques catch)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('cubre los errores 500 de todos los endpoints de adminController', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => { });
+    const adminCookie = authCookie(someUserId(), 'admin');
+    const business = await createBusiness();
+    const fakeId = new mongoose.Types.ObjectId();
+
+    // 1. createReward -> 500
+    vi.spyOn(Reward, 'create').mockRejectedValueOnce(new Error('DB error'));
+    const createRes = await request(app)
+      .post('/api/admin/rewards')
+      .set('Cookie', adminCookie)
+      .send({ title: 'Café', description: 'Desc', costInCoins: 10, stock: 5, businessId: business._id });
+    expect(createRes.status).toBe(500);
+
+    // 2. getAllRewardsAdmin -> 500
+    vi.spyOn(Reward, 'find').mockImplementationOnce(() => {
+      throw new Error('DB error');
+    });
+    const listRes = await request(app).get('/api/admin/rewards').set('Cookie', adminCookie);
+    expect(listRes.status).toBe(500);
+
+    // 3. updateReward -> 500
+    vi.spyOn(Reward, 'findOneAndUpdate').mockRejectedValueOnce(new Error('DB error'));
+    const updateRes = await request(app)
+      .put(`/api/admin/rewards/${fakeId}`)
+      .set('Cookie', adminCookie)
+      .send({ title: 'Editado' });
+    expect(updateRes.status).toBe(500);
+
+    // 4. validateCoupon -> 500
+    vi.spyOn(Coupon, 'findOne').mockImplementationOnce(() => {
+      throw new Error('DB error');
+    });
+    const validateRes = await request(app)
+      .post('/api/admin/coupons/validate')
+      .set('Cookie', adminCookie)
+      .send({ qrCode: 'qr-error' });
+    expect(validateRes.status).toBe(500);
+
+    // 5. getBusinessStats -> 500
+    vi.spyOn(Reward, 'countDocuments').mockRejectedValueOnce(new Error('DB error'));
+    const statsRes = await request(app).get('/api/admin/business/stats').set('Cookie', adminCookie);
+    expect(statsRes.status).toBe(500);
+
+    // 6. getAllBusinesses -> 500
+    vi.spyOn(Business, 'find').mockImplementationOnce(() => {
+      throw new Error('DB error');
+    });
+    const bizRes = await request(app).get('/api/admin/businesses').set('Cookie', adminCookie);
+    expect(bizRes.status).toBe(500);
+
+    // 7. deleteReward -> 500
+    vi.spyOn(Reward, 'findByIdAndDelete').mockRejectedValueOnce(new Error('DB error'));
+    const deleteRes = await request(app).delete(`/api/admin/rewards/${fakeId}`).set('Cookie', adminCookie);
+    expect(deleteRes.status).toBe(500);
   });
 });

@@ -75,4 +75,26 @@ describe('authMiddleware (Unit)', () => {
 
     expect(next).toHaveBeenCalled();
   });
+
+  it('authenticate debe devolver 403 si el token es inválido o ha expirado', () => {
+    const req = { cookies: { token: 'token_falso_invalido' } } as unknown as AuthRequest;
+    const res = mockResponse();
+    const next = vi.fn() as NextFunction;
+
+    authenticate(req, res, next);
+
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(next).not.toHaveBeenCalled();
+  });
+
+  it('checkRole debe devolver 401 si req.user no está definido', () => {
+    const req = {} as AuthRequest;
+    const res = mockResponse();
+    const next = vi.fn() as NextFunction;
+
+    checkRole(['admin'])(req, res, next);
+
+    expect(res.status).toHaveBeenCalledWith(401);
+    expect(next).not.toHaveBeenCalled();
+  });
 });

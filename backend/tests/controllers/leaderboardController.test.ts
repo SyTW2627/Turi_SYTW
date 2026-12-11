@@ -230,7 +230,7 @@ describe('Unit: leaderboardController', () => {
       expect(User.countDocuments).toHaveBeenCalledWith({
         role: 'tourist',
         $or: [
-          { level: { $gt: 4 } }, { level: 4, createdAt: {$lt: createdAt } },
+          { level: { $gt: 4 } }, { level: 4, createdAt: { $lt: createdAt } },
         ],
       });
       expect(res.status).toHaveBeenCalledWith(200);
@@ -268,6 +268,47 @@ describe('Unit: leaderboardController', () => {
       expect(res.json).toHaveBeenCalledWith({
         message: 'Error al calcular tu posición',
       });
+    });
+
+    it('devuelve visitedMunicipalitiesCount en 0 si visitedMunicipalities no viene definido', async () => {
+      const findByIdSpy = vi.spyOn(User, 'findById').mockReturnValueOnce({
+        select: vi.fn().mockReturnValueOnce({
+          lean: vi.fn().mockResolvedValueOnce({
+            _id: 'u-sin-municipios',
+            username: 'SinMunicipios',
+            xp: 100,
+            level: 1,
+            coins: 0,
+            consecutiveDays: 0,
+            visitedMunicipalities: undefined,
+            avatarUrl: undefined,
+            createdAt: new Date(),
+          }),
+        }),
+      } as never);
+      const countSpy = vi.spyOn(User, 'countDocuments').mockResolvedValueOnce(0);
+
+      const req = { user: { id: 'u-sin-municipios' }, query: {} } as unknown as Request;
+      const res = {
+        status: vi.fn().mockReturnThis(),
+        json: vi.fn().mockReturnThis(),
+      } as unknown as Response;
+
+      await getMyRank(req, res);
+
+      expect(res.status).toHaveBeenCalledWith(200);
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          rank: 1,
+          user: expect.objectContaining({
+            visitedMunicipalitiesCount: 0,
+            avatarUrl: null,
+          }),
+        })
+      );
+
+      findByIdSpy.mockRestore();
+      countSpy.mockRestore();
     });
   });
 });
