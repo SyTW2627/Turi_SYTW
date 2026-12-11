@@ -1,11 +1,11 @@
 import { Router } from 'express';
-import { getMyProfile, getUserProfile } from '../controllers/userController.js';
-import { authenticate, checkRole } from '../middlewares/authMiddleware.js';
+import { getMyProfile, getUserProfile, updateMyProfile } from '../controllers/userController.js';
+import { authenticate } from '../middlewares/authMiddleware.js';
 
 const router = Router();
 
-// '/me' debe ir antes de '/:id', o Express lo trataría como un id
 router.get('/me', authenticate, getMyProfile);
+router.put('/me', authenticate, updateMyProfile);
 router.get('/:id', authenticate, getUserProfile);
 
 export default router;

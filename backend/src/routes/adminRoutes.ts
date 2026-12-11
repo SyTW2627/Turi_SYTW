@@ -1,11 +1,12 @@
 import { Router } from 'express';
-import { 
-  createReward, 
-  getAllRewardsAdmin, 
-  updateReward, 
+import {
+  createReward,
+  getAllRewardsAdmin,
+  updateReward,
+  deleteReward,
   validateCoupon,
   getBusinessStats,
-  getAllBusinesses
+  getAllBusinesses,
 } from '../controllers/adminController.js';
 import { authenticate, checkRole } from '../middlewares/authMiddleware.js';
 
@@ -22,6 +23,7 @@ router.get('/businesses', getAllBusinesses);
 router.post('/rewards', createReward);
 router.get('/rewards', getAllRewardsAdmin);
 router.put('/rewards/:id', updateReward);
+router.delete('/rewards/:id', deleteReward);
 
 // Validar Cupón por QR
 router.post('/coupons/validate', validateCoupon);

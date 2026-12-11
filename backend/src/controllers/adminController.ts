@@ -257,3 +257,17 @@ export const getAllBusinesses = async (req: AuthRequest, res: Response): Promise
     res.status(500).json({ success: false, message: 'Error al obtener el listado de comercios' });
   }
 };
+
+export const deleteReward = async (req: AuthRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const deleted = await Reward.findByIdAndDelete(id);
+    if (!deleted) {
+      return res.status(404).json({ success: false, message: 'Recompensa no encontrada' });
+    }
+    res.json({ success: true, message: 'Recompensa eliminada correctamente' });
+  } catch (error) {
+    console.error('Error al eliminar recompensa:', error);
+    res.status(500).json({ success: false, message: 'Error al eliminar la recompensa' });
+  }
+};

@@ -47,6 +47,7 @@ export const getUserProfile = async (req: Request, res: Response): Promise<void>
     res.status(200).json({
       _id: user._id,
       username: user.username,
+      email: user.email,
       avatarUrl: user.avatarUrl,
       level: user.level,
       xp: user.xp,
@@ -131,5 +132,46 @@ export const getPublicUserProfile = async (req: Request, res: Response): Promise
       message: 'Error del servidor al obtener el perfil',
       error: error instanceof Error ? error.message : error 
     });
+  }
+};
+
+export const updateMyProfile = async (req: AuthRequest, res: Response): Promise<void> => {
+  try {
+    const userId = req.user?.id;
+    if (!userId) {
+      res.status(401).json({ message: 'No autenticado' });
+      return;
+    }
+
+    const { username, email, avatarUrl } = req.body as {
+      username?: string;
+      email?: string;
+      avatarUrl?: string;
+    };
+
+    const updateFields: Record<string, string> = {};
+    if (username && username.trim()) updateFields.username = username.trim();
+    if (email && email.trim()) updateFields.email = email.trim();
+    if (avatarUrl) updateFields.avatarUrl = avatarUrl;
+
+    const updatedUser = await User.findByIdAndUpdate(userId, updateFields, {
+      returnDocument: 'after',
+      runValidators: true,
+    }).select('-passwordHash');
+
+    if (!updatedUser) {
+      res.status(404).json({ message: 'Usuario no encontrado' });
+      return;
+    }
+
+    res.status(200).json({
+      _id: updatedUser._id,
+      username: updatedUser.username,
+      email: updatedUser.email,
+      avatarUrl: updatedUser.avatarUrl,
+    });
+  } catch (error) {
+    console.error('Error al actualizar el perfil:', error);
+    res.status(500).json({ message: 'Error del servidor al actualizar el perfil' });
   }
 };
