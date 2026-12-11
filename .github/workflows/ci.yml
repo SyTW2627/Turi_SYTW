@@ -47,10 +47,18 @@ jobs:
         run: npx tsc --noEmit
 
       # Equivale a `npm test` sin env-cmd (test.env no está en el repositorio)
-      - name: Tests unitarios e integración (Vitest)
+      - name: Tests unitarios e integración con cobertura (Vitest)
         env:
           JWT_SECRET: test_secret_key_ci
-        run: npx vitest run --no-file-parallelism
+        run: npx vitest run --no-file-parallelism --coverage --coverage.reporter=text --coverage.reporter=lcov
+
+      - name: Subir cobertura del backend a Codecov
+        uses: codecov/codecov-action@v5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./backend/coverage/lcov.info
+          flags: backend
+          fail_ci_if_error: true
 
   frontend:
     name: Frontend (build + tests unitarios)
@@ -77,24 +85,18 @@ jobs:
       - name: Build (tsc + vite)
         run: npm run build
 
-      # Solo tests unitarios: los e2e (Selenium) requieren la app levantada
-      - name: Tests unitarios (Vitest)
-        run: npm run test:unit
-
       # Solo tests unitarios: los e2e van en su propio job (necesitan la app levantada)
       - name: Tests unitarios con cobertura (Vitest)
         run: npx vitest run tests/unit --coverage --coverage.reporter=text --coverage.reporter=lcov
 
-      - name: Subir cobertura a Codecov
+      - name: Subir cobertura del frontend a Codecov
         uses: codecov/codecov-action@v5
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: ./frontend/coverage/lcov.info
           flags: frontend
           fail_ci_if_error: true
-      # Solo tests unitarios: los e2e van en su propio job (necesitan la app levantada)
-      - name: Tests unitarios (Vitest)
-        run: npm run test:unit
+
   e2e:
     name: E2E (Selenium + Chrome)
     runs-on: ubuntu-latest
