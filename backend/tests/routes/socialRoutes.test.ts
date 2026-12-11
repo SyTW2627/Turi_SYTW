@@ -1,4 +1,6 @@
-import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
+import Comment from '../../src/models/Comment.js';
+import { getFeed, LikeSystem, getComments, addComment, createPublication, } from '../../src/controllers/socialController.js';
 import request from 'supertest';
 import express from 'express';
 import cookieParser from 'cookie-parser';
@@ -14,6 +16,11 @@ const app = express();
 app.use(express.json());
 app.use(cookieParser());
 app.use('/api/social', socialRoutes);
+app.get('/api/social-unauth/feed', getFeed);
+app.post('/api/social-unauth/publications/:id/like', LikeSystem);
+app.get('/api/social-unauth/comments', getComments);
+app.post('/api/social-unauth/publications/:id/comments', addComment);
+app.post('/api/social-unauth/publications', createPublication);
 
 let mongoServer: MongoMemoryServer;
 
@@ -146,6 +153,27 @@ describe('GET /api/social/feed', () => {
     expect(res.status).toBe(200);
     expect(res.body.data.map((p: { descriptionPub: string }) => p.descriptionPub)).toEqual(['reciente', 'antigua']);
   });
+
+  it('calcula likesCount e isLikedByUser cuando una publicación tiene likes', async () => {
+    const mission = await createMission();
+    const user = await createUser();
+    await Publication.create({
+      userId: user._id,
+      missionId: mission._id,
+      imageUrl: 'x',
+      descriptionPub: 'Con like',
+      likes: [user._id],
+      validationCoords: { type: 'Point', coordinates: [MISSION_LNG, MISSION_LAT] },
+    });
+
+    const res = await request(app)
+      .get('/api/social/feed')
+      .set('Cookie', authCookie(user._id.toString(), 'tourist'));
+
+    expect(res.status).toBe(200);
+    expect(res.body.data[0].likesCount).toBe(1);
+    expect(res.body.data[0].isLikedByUser).toBe(true);
+  });
 });
 
 describe('POST /api/social/publications/:id/like', () => {
@@ -236,5 +264,113 @@ describe('GET y POST /api/social/publications/:id/comments', () => {
       .send({ text: '   ' });
 
     expect(res.status).toBe(400);
+  });
+});
+
+describe('Ramas restantes y errores 500 en socialController', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('cubre los 401 sin req.user y el 400 sin publicationId en getComments', async () => {
+    const fakeId = new mongoose.Types.ObjectId().toString();
+
+    expect((await request(app).get('/api/social-unauth/feed')).status).toBe(401);
+    expect((await request(app).post(`/api/social-unauth/publications/${fakeId}/like`)).status).toBe(401);
+    expect((await request(app).get('/api/social-unauth/comments')).status).toBe(400);
+    expect(
+      (await request(app).post(`/api/social-unauth/publications/${fakeId}/comments`).send({ text: 'Hola' })).status
+    ).toBe(401);
+    expect((await request(app).post('/api/social-unauth/publications').send({})).status).toBe(401);
+  });
+
+  it('cubre validaciones 400 y 404 en POST /api/social/publications', async () => {
+    const user = await createUser();
+    const cookie = authCookie(user._id.toString(), 'tourist');
+    const fakeMissionId = new mongoose.Types.ObjectId().toString();
+
+    // Sin missionId -> 400
+    const noMission = await request(app)
+      .post('/api/social/publications')
+      .set('Cookie', cookie)
+      .send({ descriptionPub: 'Texto válido' });
+    expect(noMission.status).toBe(400);
+
+    // Sin descriptionPub -> 400
+    const noDesc = await request(app)
+      .post('/api/social/publications')
+      .set('Cookie', cookie)
+      .send({ missionId: fakeMissionId, descriptionPub: '   ' });
+    expect(noDesc.status).toBe(400);
+
+    // Misión inexistente -> 404
+    const notFound = await request(app)
+      .post('/api/social/publications')
+      .set('Cookie', cookie)
+      .send({ missionId: fakeMissionId, descriptionPub: 'Vistas', lat: MISSION_LAT, lng: MISSION_LNG });
+    expect(notFound.status).toBe(404);
+  });
+
+  it('cubre los errores 500 de todos los endpoints de socialController', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => { });
+    const userId = new mongoose.Types.ObjectId().toString();
+    const fakeId = new mongoose.Types.ObjectId().toString();
+    const cookie = authCookie(userId, 'tourist');
+
+    // getFeed -> 500
+    vi.spyOn(Publication, 'find').mockImplementationOnce(() => {
+      throw new Error('DB error');
+    });
+    expect((await request(app).get('/api/social/feed').set('Cookie', cookie)).status).toBe(500);
+
+    // LikeSystem -> 500
+    vi.spyOn(Publication, 'findById').mockRejectedValueOnce(new Error('DB error'));
+    expect((await request(app).post(`/api/social/publications/${fakeId}/like`).set('Cookie', cookie)).status).toBe(500);
+
+    // getComments -> 500
+    vi.spyOn(Comment, 'find').mockImplementationOnce(() => {
+      throw new Error('DB error');
+    });
+    expect((await request(app).get(`/api/social/publications/${fakeId}/comments`).set('Cookie', cookie)).status).toBe(500);
+
+    // addComment -> 500
+    vi.spyOn(Comment, 'create').mockRejectedValueOnce(new Error('DB error'));
+    expect(
+      (await request(app).post(`/api/social/publications/${fakeId}/comments`).set('Cookie', cookie).send({ text: 'Hola' }))
+        .status
+    ).toBe(500);
+
+    // createPublication -> 500
+    vi.spyOn(Mission, 'findById').mockRejectedValueOnce(new Error('DB error'));
+    expect(
+      (
+        await request(app)
+          .post('/api/social/publications')
+          .set('Cookie', cookie)
+          .send({ missionId: fakeId, descriptionPub: 'Vistas', lat: MISSION_LAT, lng: MISSION_LNG })
+      ).status
+    ).toBe(500);
+  });
+
+  it('cubre publicaciones sin array de likes en getFeed y LikeSystem', async () => {
+    const userId = new mongoose.Types.ObjectId().toString();
+    const fakePubId = new mongoose.Types.ObjectId();
+    const cookie = authCookie(userId, 'tourist');
+
+    vi.spyOn(Publication, 'find').mockReturnValueOnce({
+      sort: vi.fn().mockReturnThis(),
+      skip: vi.fn().mockReturnThis(),
+      limit: vi.fn().mockReturnThis(),
+      populate: vi.fn().mockReturnThis(),
+      lean: vi.fn().mockResolvedValueOnce([{ _id: fakePubId, likes: null }]),
+    } as never);
+    const feedRes = await request(app).get('/api/social/feed').set('Cookie', cookie);
+    expect(feedRes.status).toBe(200);
+    expect(feedRes.body.data[0].likesCount).toBe(0);
+
+    vi.spyOn(Publication, 'findById').mockResolvedValueOnce({ _id: fakePubId, likes: null } as never);
+    vi.spyOn(Publication, 'findByIdAndUpdate').mockResolvedValueOnce({ likes: [userId] } as never);
+    const likeRes = await request(app).post(`/api/social/publications/${fakePubId}/like`).set('Cookie', cookie);
+    expect(likeRes.status).toBe(200);
   });
 });

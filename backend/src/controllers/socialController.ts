@@ -31,7 +31,7 @@ export const getFeed = async (req: AuthRequest, res: Response): Promise<Response
       publications.map(async (publication: any) => {
         const commentsCount = await Comment.countDocuments({ publicationId: publication._id });
         const likes = Array.isArray(publication.likes) ? publication.likes : [];
-        const isLikedByUser = userId ? likes.some((id: any) => id.toString() === userId) : false;
+        const isLikedByUser = likes.some((id: any) => id.toString() === userId);
 
         return {
           ...publication,

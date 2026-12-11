@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
 import request from 'supertest';
 import express from 'express';
 import cookieParser from 'cookie-parser';
@@ -10,11 +10,14 @@ import Reward from '../../src/models/Reward.js';
 import Coupon from '../../src/models/Coupon.js';
 import User from '../../src/models/User.js';
 import '../../src/models/Business.js';
+import { redeemReward, getMyCoupons } from '../../src/controllers/storeController.js';
 
 const app = express();
 app.use(express.json());
 app.use(cookieParser());
 app.use('/api/store', storeRoutes);
+app.post('/api/store-unauth/redeem', redeemReward);
+app.get('/api/store-unauth/my-coupons', getMyCoupons);
 
 let mongoServer: MongoMemoryServer;
 
@@ -137,5 +140,44 @@ describe('GET /api/store/my-coupons', () => {
     expect(res.status).toBe(200);
     const coupons = Array.isArray(res.body) ? res.body : res.body.data;
     expect(coupons).toHaveLength(0);
+  });
+});
+
+describe('Ramas restantes y errores 500 en storeController', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('devuelve 401 si req.user no tiene id en redeemReward y getMyCoupons', async () => {
+    const redeemRes = await request(app).post('/api/store-unauth/redeem').send({ rewardId: '123' });
+    expect(redeemRes.status).toBe(401);
+
+    const couponsRes = await request(app).get('/api/store-unauth/my-coupons');
+    expect(couponsRes.status).toBe(401);
+  });
+
+  it('devuelve 500 en redeemReward, getMyCoupons y getRewards si falla la base de datos', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => { });
+    const userId = new mongoose.Types.ObjectId().toString();
+    const cookie = authCookie(userId, 'tourist');
+
+    vi.spyOn(Reward, 'findOneAndUpdate').mockRejectedValueOnce(new Error('DB error'));
+    const redeemRes = await request(app)
+      .post('/api/store/redeem')
+      .set('Cookie', cookie)
+      .send({ rewardId: new mongoose.Types.ObjectId().toString() });
+    expect(redeemRes.status).toBe(500);
+
+    vi.spyOn(Coupon, 'find').mockImplementationOnce(() => {
+      throw new Error('DB error');
+    });
+    const couponsRes = await request(app).get('/api/store/my-coupons').set('Cookie', cookie);
+    expect(couponsRes.status).toBe(500);
+
+    vi.spyOn(Reward, 'find').mockImplementationOnce(() => {
+      throw new Error('DB error');
+    });
+    const rewardsRes = await request(app).post('/api/store/rewards').set('Cookie', cookie).send({});
+    expect(rewardsRes.status).toBe(500);
   });
 });
