@@ -78,6 +78,47 @@ describe('Modal', () => {
     expect(dialog.tagName).toBe('DIV');
     expect(dialog.closest('div.fixed')).not.toBeNull();
   });
+
+  it('Mayús+Tab con el foco en el propio diálogo va al último control; Tab en medio no interviene', () => {
+    render(<ModalHarness />);
+    const { dialog } = openModal();
+    const cancel = screen.getByRole('button', { name: 'Cancelar' });
+    const confirm = screen.getByRole('button', { name: 'Eliminar' });
+
+    fireEvent.keyDown(dialog, { key: 'Tab', shiftKey: true });
+    expect(confirm).toHaveFocus();
+
+    cancel.focus();
+    fireEvent.keyDown(dialog, { key: 'Tab' });
+    fireEvent.keyDown(dialog, { key: 'Enter' });
+    expect(cancel).toHaveFocus();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('sin controles enfocables Tab no saca el foco; si no se puede descartar, Escape no lo cierra', () => {
+    const onClose = vi.fn();
+    render(
+      <Modal open onClose={onClose} title="Procesando" dismissible={false}>
+        <p>Espera un momento</p>
+      </Modal>,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Procesando' });
+
+    expect(dialog).not.toHaveAttribute('aria-describedby');
+    expect(fireEvent.keyDown(dialog, { key: 'Tab' })).toBe(false);
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(dialog).toHaveFocus();
+  });
+
+  it('si al abrir el foco no está en un elemento HTML, no intenta devolverlo al cerrar', () => {
+    const activeElement = vi.spyOn(document, 'activeElement', 'get').mockReturnValue(null);
+    const { rerender } = render(<Modal open onClose={() => {}} title="Aviso" />);
+    activeElement.mockRestore();
+
+    rerender(<Modal open={false} onClose={() => {}} title="Aviso" />);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
 });
 
 describe('Toaster', () => {
@@ -116,5 +157,34 @@ describe('Toaster', () => {
       vi.advanceTimersByTime(5000);
     });
     expect(screen.queryByText('Perfil actualizado')).not.toBeInTheDocument();
+  });
+
+  it('muestra el título y no se cierra mientras el ratón o el foco están encima', () => {
+    vi.useFakeTimers();
+    render(<Toaster />);
+    act(() => {
+      ids.push(toast.error('No se ha podido guardar', { title: 'Error' }));
+    });
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('Error');
+
+    fireEvent.mouseEnter(alert);
+    act(() => {
+      vi.advanceTimersByTime(10000);
+    });
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+
+    fireEvent.mouseLeave(alert);
+    fireEvent.focus(alert);
+    act(() => {
+      vi.advanceTimersByTime(10000);
+    });
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+
+    fireEvent.blur(alert);
+    act(() => {
+      vi.advanceTimersByTime(8000);
+    });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

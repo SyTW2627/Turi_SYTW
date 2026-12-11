@@ -1,5 +1,8 @@
-import { describe, it, expect } from 'vitest';
-import { checkPhotoFile, validatePhotoMetadata } from '../../src/components/photoMetadata';
+import { describe, it, expect, vi } from 'vitest';
+import exifr from 'exifr';
+import { checkPhotoFile, readPhotoMetadata, validatePhotoMetadata } from '../../src/components/photoMetadata';
+
+vi.mock('exifr', () => ({ default: { parse: vi.fn() } }));
 
 // Misión en La Laguna con 50 m de radio (GeoJSON: [longitud, latitud])
 const mission = { location: { coordinates: [-16.31, 28.48] }, validationRadiusMeters: 50 };
@@ -62,5 +65,22 @@ describe('checkPhotoFile', () => {
     const big = new File(['x'], 'grande.jpg', { type: 'image/jpeg' });
     Object.defineProperty(big, 'size', { value: 11 * 1024 * 1024 });
     expect(checkPhotoFile(big)).toBe('La foto pesa más de 10 MB.');
+  });
+});
+
+describe('readPhotoMetadata', () => {
+  const file = new File(['x'], 'foto.jpg', { type: 'image/jpeg' });
+
+  it('lee solo fecha y GPS de la foto con exifr', async () => {
+    const meta = { latitude: 28.48, longitude: -16.31, DateTimeOriginal: new Date() };
+    vi.mocked(exifr.parse).mockResolvedValue(meta);
+
+    expect(await readPhotoMetadata(file)).toBe(meta);
+    expect(exifr.parse).toHaveBeenCalledWith(file, expect.objectContaining({ gps: true, exif: true, xmp: false }));
+  });
+
+  it('devuelve un objeto vacío si la foto no tiene metadatos', async () => {
+    vi.mocked(exifr.parse).mockResolvedValue(undefined);
+    expect(await readPhotoMetadata(file)).toEqual({});
   });
 });

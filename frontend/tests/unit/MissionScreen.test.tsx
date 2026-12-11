@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import axios from 'axios';
 import missionsReducer, { type IMission } from '../../src/store/slices/missionsSlice';
 import { MissionsScreen } from '../../src/pages/Missions/MissionScreen';
@@ -21,7 +21,7 @@ const mockMission: IMission = {
   coinReward: 50,
 };
 
-const renderWithRole = (role: string) => {
+const renderWithRole = (role: string, routes = false) => {
   const store = configureStore({
     reducer: {
       missions: missionsReducer,
@@ -35,7 +35,14 @@ const renderWithRole = (role: string) => {
   return render(
     <Provider store={store}>
       <MemoryRouter>
-        <MissionsScreen />
+        {routes ? (
+          <Routes>
+            <Route path="/" element={<MissionsScreen />} />
+            <Route path="/admin/missions" element={<p>Panel de misiones</p>} />
+          </Routes>
+        ) : (
+          <MissionsScreen />
+        )}
       </MemoryRouter>
     </Provider>
   );
@@ -83,5 +90,16 @@ describe('MissionsScreen (Unit)', () => {
 
     expect(await screen.findByText('Sendero de Anaga')).toBeInTheDocument();
     expect(axios.get).toHaveBeenCalledTimes(2);
+  });
+
+  it('envía el token guardado y el admin puede ir a gestionar misiones', async () => {
+    localStorage.setItem('token', 'abc123');
+    renderWithRole('admin', true);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Gestionar Misiones' }));
+
+    expect(await screen.findByText('Panel de misiones')).toBeInTheDocument();
+    expect(axios.get).toHaveBeenCalledWith('/api/missions', { headers: { Authorization: 'Bearer abc123' } });
+    localStorage.removeItem('token');
   });
 });
