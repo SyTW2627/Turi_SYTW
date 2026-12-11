@@ -16,30 +16,30 @@ export const redeemReward = async (req: AuthRequest, res: Response): Promise<Res
       return res.status(401).json({ success: false, message: 'No autenticado' });
     }
 
-    // 1. Obtener la recompensa para verificar stock y coste
-    const reward = await Reward.findById(rewardId);
-    if (!reward || !reward.isActive || reward.stock <= 0) {
+    // 1. Reservar una unidad de forma atómica: solo si está activa y queda stock
+    const reward = await Reward.findOneAndUpdate(
+      { _id: rewardId, isActive: true, stock: { $gt: 0 } },
+      { $inc: { stock: -1 } },
+      { returnDocument: 'after' }
+    );
+    if (!reward) {
       return res.status(400).json({ success: false, message: 'Recompensa no disponible o agotada' });
     }
 
-    // 2. Operación Atómica: Descontar monedas SOLO SI el usuario tiene saldo >= costInCoins
+    // 2. Cobrar solo si el usuario tiene saldo suficiente (atómico)
     const updatedUser = await User.findOneAndUpdate(
       { _id: userId, coins: { $gte: reward.costInCoins } },
       { $inc: { coins: -reward.costInCoins } },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!updatedUser) {
+      // Sin saldo: se devuelve la unidad reservada
+      await Reward.updateOne({ _id: rewardId }, { $inc: { stock: 1 } });
       return res.status(400).json({ success: false, message: 'Saldo de monedas insuficiente' });
     }
 
-    // 3. Descontar stock de la recompensa atómicamente
-    await Reward.updateOne(
-      { _id: rewardId, stock: { $gt: 0 } },
-      { $inc: { stock: -1 } }
-    );
-
-    // 4. Crear el cupón usando tu modelo oficial 'Coupon'
+    // 3. Crear el cupón usando tu modelo oficial 'Coupon'
     const newCoupon = await Coupon.create({
       userId,
       rewardId,

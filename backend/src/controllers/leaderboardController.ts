@@ -61,7 +61,8 @@ export const getLeaderboard = async (req: Request, res: Response): Promise<void>
       },
     });
   } catch (error) {
-    res.status(500).json({ message: 'Error al obtener la clasificación', error });
+    console.error('Error al obtener la clasificación:', error);
+    res.status(500).json({ message: 'Error al obtener la clasificación' });
   }
 };
 
@@ -109,6 +110,7 @@ export const getMyRank = async (req: AuthRequest, res: Response): Promise<void> 
       },
     });
   } catch (error) {
-    res.status(500).json({ message: 'Error al calcular tu posición', error });
+    console.error('Error al calcular tu posición:', error);
+    res.status(500).json({ message: 'Error al calcular tu posición' });
   }
 };

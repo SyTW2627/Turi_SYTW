@@ -77,11 +77,10 @@ jobs:
       - name: Build (tsc + vite)
         run: npm run build
 
-<<<<<<< Updated upstream
       # Solo tests unitarios: los e2e (Selenium) requieren la app levantada
       - name: Tests unitarios (Vitest)
         run: npm run test:unit
-=======
+
       # Solo tests unitarios: los e2e van en su propio job (necesitan la app levantada)
       - name: Tests unitarios con cobertura (Vitest)
         run: npx vitest run tests/unit --coverage --coverage.reporter=text --coverage.reporter=lcov
@@ -93,7 +92,9 @@ jobs:
           files: ./frontend/coverage/lcov.info
           flags: frontend
           fail_ci_if_error: true
-
+      # Solo tests unitarios: los e2e van en su propio job (necesitan la app levantada)
+      - name: Tests unitarios (Vitest)
+        run: npm run test:unit
   e2e:
     name: E2E (Selenium + Chrome)
     runs-on: ubuntu-latest
@@ -162,4 +163,3 @@ jobs:
         run: |
           echo "::group::backend.log"; cat backend.log; echo "::endgroup::"
           echo "::group::frontend.log"; cat frontend.log; echo "::endgroup::"
->>>>>>> Stashed changes

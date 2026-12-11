@@ -1,7 +1,17 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Heart, MessageCircle, MapPin, Flame, CheckCircle, X, Send, Loader2 } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Camera, ChevronRight, CircleCheck, Heart, ImageOff, MapPin, MessageCircle, Send, Trophy } from 'lucide-react';
 import axios from 'axios';
+import { cn } from '../../components/ui/cn';
+import { Button, IconButton, buttonClass } from '../../components/ui/button';
+import { Input } from '../../components/ui/field';
+import { cardClass } from '../../components/ui/card';
+import { XpBadge } from '../../components/ui/badge';
+import { EmptyState, ErrorState, LoadingState, Notice, Skeleton } from '../../components/ui/feedback';
+import { Modal } from '../../components/ui/modal';
+import { PageContainer, PageHeader } from '../../components/ui/page';
+import { Spinner } from '../../components/ui/spinner';
+import { toast } from '../../components/ui/toast';
 
 interface IPublication {
   _id: string;
@@ -27,6 +37,7 @@ interface IPublication {
 interface IComment {
   _id: string;
   userId: {
+    _id?: string;
     username: string;
     avatarUrl?: string;
     level: number;
@@ -35,24 +46,50 @@ interface IComment {
   postedAt: string;
 }
 
+/** Botón de acción de la barra inferior de cada publicación (me gusta, comentarios). */
+const ACTION_CLASS =
+  'inline-flex h-11 items-center gap-1.5 rounded-control px-2.5 text-sm font-semibold transition-colors duration-150 hover:bg-surface-muted';
+
+/** Esqueleto con la forma de una publicación. */
+const PublicationSkeleton = () => (
+  <div className={cn(cardClass(), 'overflow-hidden')}>
+    <div className="flex items-center gap-3 p-4">
+      <Skeleton className="size-11 rounded-pill" />
+      <div className="flex-1 space-y-2">
+        <Skeleton className="h-4 w-1/3" />
+        <Skeleton className="h-3 w-1/2" />
+      </div>
+    </div>
+    <div className="aspect-[4/3] animate-pulse bg-line" />
+    <div className="space-y-2 p-4">
+      <Skeleton className="h-3 w-full" />
+      <Skeleton className="h-3 w-2/3" />
+    </div>
+  </div>
+);
+
 export const SocialFeed = () => {
-  const [publications, setPublications] = useState<IPublication[]>([]);  // Estado para almacenar las publicaciones
-  const [, setPage] = useState<number>(1);  // Estado para la paginación
-  const [hasMore, setHasMore] = useState<boolean>(true);  // Estado para saber si hay más publicaciones
-  const [loading, setLoading] = useState<boolean>(false);  // Estado para el indicador de carga
+  const [publications, setPublications] = useState<IPublication[]>([]);
+  const [, setPage] = useState<number>(1);
+  const [hasMore, setHasMore] = useState<boolean>(true);
+  const [loading, setLoading] = useState<boolean>(false);
+  // Página cuya carga falló: se muestra el error y se para la carga infinita hasta reintentar
+  const [failedPage, setFailedPage] = useState<number | null>(null);
+  // Publicaciones cuya foto no ha cargado: se muestra un hueco neutro en lugar de la imagen rota
+  const [brokenImages, setBrokenImages] = useState<Set<string>>(() => new Set());
 
-  const [selectedPubForComments, setSelectedPubForComments] = useState<IPublication | null>(null);  // Estado para la publicación seleccionada para ver comentarios
-  const [comments, setComments] = useState<IComment[]>([]);  // Estado para almacenar los comentarios de la publicación
-  const [newComment, setNewComment] = useState<string>('');  // Estado para el nuevo comentario
-  const [loadingComments, setLoadingComments] = useState<boolean>(false);  // Estado para el indicador de carga de comentarios
-  const [postingComment, setPostingComment] = useState<boolean>(false);  // Estado para el indicador de carga al publicar un coment
+  const [selectedPubForComments, setSelectedPubForComments] = useState<IPublication | null>(null);
+  const [comments, setComments] = useState<IComment[]>([]);
+  const [newComment, setNewComment] = useState<string>('');
+  const [loadingComments, setLoadingComments] = useState<boolean>(false);
+  const [commentsFailed, setCommentsFailed] = useState<boolean>(false);
+  const [postingComment, setPostingComment] = useState<boolean>(false);
 
-  const observer = useRef<IntersectionObserver | null>(null);  // Observar la carga infinita
-
+  const observer = useRef<IntersectionObserver | null>(null);
   const navigate = useNavigate();
 
-  const handleGoToProfile = (userId?: any) => {
-    const targetId = typeof userId === 'object' ? userId?._id : userId;
+  const handleGoToProfile = (user?: string | { _id?: string }) => {
+    const targetId = typeof user === 'object' ? user?._id : user;
     if (targetId && targetId !== 'undefined') {
       navigate(`/perfil/${targetId}`);
     } else {
@@ -63,336 +100,399 @@ export const SocialFeed = () => {
   const fetchFeed = useCallback(async (pagNum: number) => {
     try {
       setLoading(true);
+      setFailedPage(null);
       const token = localStorage.getItem('token');
       const response = await axios.get(`/api/social/feed?page=${pagNum}&limit=5`, {
-        headers: {
-          Authorization: `Bearer ${token}`
-        }
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       });
       const { data, pagination } = response.data;
 
-      setPublications((prev) => (pagNum === 1 ? data : [...prev, ...data]));  // Si es la primera página, reemplaza, si no, concatena
-      setHasMore(pagination.hasMore);  // Actualiza si hay más publicaciones
+      setPublications((prev) => (pagNum === 1 ? data : [...prev, ...data]));
+      setHasMore(pagination.hasMore);
     } catch (error) {
-        console.error('Error al cargar el feed:', error);
+      console.error('Error al cargar el feed:', error);
+      setFailedPage(pagNum);
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    fetchFeed(1);  // Carga inicial del feed
+    fetchFeed(1);
   }, [fetchFeed]);
 
-  // Detectar final de la lista para cargar más publicaciones
-  const lastPublicationRef = useCallback((node: HTMLDivElement | null) => {
-    if (loading) return;
-    if (observer.current) observer.current.disconnect(); // Desconectar el observador anterior si existe
-    observer.current = new IntersectionObserver((entries) => {
-      if (entries[0].isIntersecting && hasMore) {
-        setPage((prevPage) => {
+  // Carga infinita al llegar al final de la lista
+  const lastPublicationRef = useCallback(
+    (node: HTMLElement | null) => {
+      if (loading) return;
+      if (observer.current) observer.current.disconnect();
+      observer.current = new IntersectionObserver((entries) => {
+        // Tras un fallo no se pide la página siguiente sola: evita repetir peticiones fallidas en bucle
+        if (entries[0].isIntersecting && hasMore && failedPage === null) {
+          setPage((prevPage) => {
             const nextPage = prevPage + 1;
             fetchFeed(nextPage);
             return nextPage;
-        });
-      }
-    });
+          });
+        }
+      });
 
-    if (node) observer.current.observe(node);  // Observar el nodo actual
-  }, [loading, hasMore, fetchFeed]);
+      if (node) observer.current.observe(node);
+    },
+    [loading, hasMore, failedPage, fetchFeed]
+  );
 
-  // manejar el like de una publicación
   const handleLike = async (publicationId: string) => {
     setPublications((prevPublications) =>
-        prevPublications.map((pub) => {
-            if (pub._id === publicationId) {
-                const isLiked = pub.isLikedByUser;
-                return {
-                    ...pub,
-                    isLikedByUser: !isLiked,
-                    likesCount: isLiked ? pub.likesCount - 1 : pub.likesCount + 1
-                };
-            }
-            return pub;
-        })
+      prevPublications.map((pub) => {
+        if (pub._id === publicationId) {
+          const isLiked = pub.isLikedByUser;
+          return {
+            ...pub,
+            isLikedByUser: !isLiked,
+            likesCount: isLiked ? pub.likesCount - 1 : pub.likesCount + 1,
+          };
+        }
+        return pub;
+      })
     );
 
     try {
-        const res = await axios.post(`/api/social/publications/${publicationId}/like`);
-        const { likesCount, isLikedByUser } = res.data.data;
-        setPublications((prevPublications) =>
-            prevPublications.map((pub) => {
-                if (pub._id === publicationId) {
-                    return {
-                        ...pub,
-                        likesCount,
-                        isLikedByUser: isLikedByUser
-                    };
-                }
-                return pub;
-            })
-        );
+      const res = await axios.post(`/api/social/publications/${publicationId}/like`);
+      const { likesCount, isLikedByUser } = res.data.data;
+      setPublications((prevPublications) =>
+        prevPublications.map((pub) =>
+          pub._id === publicationId ? { ...pub, likesCount, isLikedByUser } : pub
+        )
+      );
     } catch (error) {
-        console.error('Error al actualizar el like:', error);
-        // Revertir el cambio en caso de error
-        fetchFeed(1);  // Recargar el feed para reflejar el estado correcto
-      }
-  };
-
-  // modal de comentarios
-  const openCommentsModal = async (publication: IPublication) => {
-    setSelectedPubForComments(publication);
-    setLoadingComments(true);
-    try {
-        const res = await axios.get(`/api/social/publications/${publication._id}/comments`);
-        setComments(res.data.data);
-    } catch (error) {
-        console.error('Error al cargar los comentarios:', error);
-    } finally {
-        setLoadingComments(false);
+      console.error('Error al actualizar el like:', error);
+      fetchFeed(1);
     }
   };
 
-  // Publicación de un nuevo comentario
+  const openCommentsModal = async (publication: IPublication) => {
+    setSelectedPubForComments(publication);
+    setLoadingComments(true);
+    setCommentsFailed(false);
+    try {
+      const res = await axios.get(`/api/social/publications/${publication._id}/comments`);
+      setComments(res.data.data);
+    } catch (error) {
+      console.error('Error al cargar los comentarios:', error);
+      setCommentsFailed(true);
+    } finally {
+      setLoadingComments(false);
+    }
+  };
+
   const postComment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedPubForComments || !newComment.trim()) return;
     try {
-        setPostingComment(true);
-        const res = await axios.post(
-            `/api/social/publications/${selectedPubForComments._id}/comments`,
-            { text: newComment }
-        );
-        setComments((prev) => [...prev, res.data.data]);
-        setNewComment('');  // Limpiar el campo de comentario
-        // Actualizar el contador de comentarios en la publicación
-        setPublications((prevPublications) =>
-            prevPublications.map((pub) => {
-                if (pub._id === selectedPubForComments._id) {
-                    return {
-                        ...pub,
-                        commentsCount: pub.commentsCount + 1
-                    };
-                }
-                return pub;
-            })
-        );
+      setPostingComment(true);
+      const res = await axios.post(
+        `/api/social/publications/${selectedPubForComments._id}/comments`,
+        { text: newComment }
+      );
+      setComments((prev) => [...prev, res.data.data]);
+      setNewComment('');
+      setPublications((prevPublications) =>
+        prevPublications.map((pub) =>
+          pub._id === selectedPubForComments._id
+            ? { ...pub, commentsCount: pub.commentsCount + 1 }
+            : pub
+        )
+      );
     } catch (error) {
-        console.error('Error al publicar el comentario:', error);
+      console.error('Error al publicar el comentario:', error);
+      toast.error('No se ha podido publicar el comentario. Inténtalo de nuevo.');
     } finally {
-        setPostingComment(false);
+      setPostingComment(false);
     }
   };
 
-  // Tiempo relativo para mostrar
-
   const timeAgo = (dateStr: string) => {
-    const diffMinutes = Math.floor((new Date().getTime() - new Date(dateStr).getTime()) / 60000);  // Diferencia en minutos
+    const diffMinutes = Math.floor((new Date().getTime() - new Date(dateStr).getTime()) / 60000);
     if (diffMinutes < 1) return 'Justo ahora';
-    if (diffMinutes < 60) return `Hace ${diffMinutes} minutos`;
+    if (diffMinutes < 60) return `Hace ${diffMinutes} min`;
     const diffHours = Math.floor(diffMinutes / 60);
-    if (diffHours == 1) return 'Hace 1 hora';
+    if (diffHours === 1) return 'Hace 1 hora';
     if (diffHours < 24) return `Hace ${diffHours} horas`;
     return `Hace ${Math.floor(diffHours / 24)} días`;
   };
 
-const getSafeImageUrl = (url?: string, fallbackSeed: string = 'avatar') => {
-  if (!url || url.startsWith('file:///')) {
-    return `https://api.dicebear.com/7.x/avataaars/svg?seed=${fallbackSeed}`;
-  }
-  return url;
-};
+  const getSafeImageUrl = (url?: string, fallbackSeed = 'avatar') => {
+    if (!url || url.startsWith('file:///')) {
+      return `https://api.dicebear.com/7.x/avataaars/svg?seed=${fallbackSeed}`;
+    }
+    return url;
+  };
 
-  return (
-    <div className="min-h-screen bg-slate-50 font-sans pb-28">
-      {/* Cabecera idéntica al mockup */}
-      <div className="px-5 py-5 flex justify-between items-center sticky top-0 bg-slate-50/90 backdrop-blur-md z-10 border-b border-slate-100">
-        <div>
-          <h1 className="text-2xl font-extrabold text-[#1a1f36] tracking-tight">Muro Guanche</h1>
-          <p className="text-[#6b7280] text-xs font-medium mt-0.5">Misiones verificadas en tiempo real</p>
-        </div>
-        <button className="bg-green-50 text-green-600 border border-green-200 px-3 py-1.5 rounded-full font-bold text-[11px] flex items-center gap-1.5 shadow-sm">
-          <Flame size={14} className="text-orange-500 fill-orange-500" /> Top isleño
-        </button>
-      </div>
+  const renderFeed = () => {
+    if (publications.length === 0) {
+      if (loading) {
+        return (
+          <div role="status">
+            <span className="sr-only">Cargando publicaciones...</span>
+            <div aria-hidden="true" className="grid grid-cols-1 gap-5">
+              <PublicationSkeleton />
+              <PublicationSkeleton />
+            </div>
+          </div>
+        );
+      }
+      if (failedPage !== null) {
+        return (
+          <ErrorState
+            title="No se ha podido cargar el muro"
+            description="Comprueba tu conexión y vuelve a intentarlo."
+            onRetry={() => fetchFeed(1)}
+          />
+        );
+      }
+      return (
+        <EmptyState
+          icon={<Camera />}
+          title="Aún no hay publicaciones"
+          description="Completa una misión y sé el primero en compartir."
+          action={
+            <Link to="/misiones" className={buttonClass({ variant: 'secondary' })}>
+              Ver misiones
+            </Link>
+          }
+        />
+      );
+    }
 
-      {!loading && publications.length === 0 && (
-        <div className="flex flex-col items-center justify-center p-8 text-center mt-12">
-          <p className="text-slate-500 font-bold text-base mb-1">Aún no hay publicaciones</p>
-          <p className="text-slate-400 text-xs">Completa una misión y sé el primero en compartir.</p>
-        </div>
-      )}
-
-      {/* Lista de Publicaciones */}
-      <div className="flex flex-col gap-5 px-4 mt-4">
+    return (
+      <div className="grid grid-cols-1 gap-5">
         {publications.map((pub, index) => {
           const isLastElement = index === publications.length - 1;
+          const username = pub.userId?.username || 'Anónimo';
           return (
-            <div
+            <article
               key={pub._id}
               ref={isLastElement ? lastPublicationRef : null}
-              className="bg-white rounded-[28px] p-4 shadow-[0_4px_20px_rgba(0,0,0,0.03)] border border-slate-100"
+              className={cn(cardClass(), 'overflow-hidden')}
             >
-              {/* Header del Post */}
-                <div className="flex justify-between items-start mb-3">
-                <div 
-                    onClick={() => handleGoToProfile(pub.userId)}
-                    className="flex gap-3 items-center cursor-pointer group"
+              {/* Autor y misión */}
+              <header className="flex items-start gap-3 p-4">
+                <button
+                  type="button"
+                  onClick={() => handleGoToProfile(pub.userId)}
+                  className="group flex min-w-0 flex-1 items-center gap-3 rounded-control text-left"
                 >
-                    <img
+                  <img
                     src={getSafeImageUrl(pub.userId?.avatarUrl, pub.userId?.username || 'user')}
-                    alt={pub.userId?.username || 'Usuario'}
-                    className="w-11 h-11 rounded-full object-cover bg-slate-100 group-hover:ring-2 group-hover:ring-green-500 transition-all"
-                    />
-                    <div>
-                    <div className="flex items-center gap-1.5 mb-0.5">
-                        <span className="font-extrabold text-[#1a1f36] text-[14px] group-hover:text-green-600 transition-colors">
-                        {pub.userId?.username || 'Anónimo'}
-                        </span>
-                        <span className="bg-[#1a1f36] text-white text-[9px] px-1.5 py-0.5 rounded-md font-bold">
-                        NV. {pub.userId?.level || 1}
-                        </span>
-                    </div>
+                    alt=""
+                    className="size-11 shrink-0 rounded-pill bg-surface-muted object-cover"
+                  />
+                  <span className="min-w-0">
+                    <span className="flex items-center gap-2">
+                      <span className="truncate font-bold underline-offset-4 group-hover:underline">{username}</span>
+                      <span className="shrink-0 rounded-[0.375rem] bg-surface-muted px-1.5 py-0.5 text-xs font-semibold text-ink-muted">
+                        Nivel {pub.userId?.level || 1}
+                      </span>
+                    </span>
                     {pub.missionId && (
-                        <p className="text-xs font-semibold text-green-600 flex items-center gap-1 leading-tight">
-                        <MapPin size={12} className="shrink-0 text-red-500 fill-red-500" />
-                        <span>{pub.missionId.title}, <span className="text-green-500">{pub.missionId.municipality}</span></span>
-                        </p>
+                      <span className="mt-0.5 flex items-start gap-1 text-sm text-ink-muted">
+                        <MapPin size={14} className="mt-0.5 shrink-0" />
+                        <span className="line-clamp-2">
+                          {pub.missionId.title}, {pub.missionId.municipality}
+                        </span>
+                      </span>
                     )}
-                    </div>
-                </div>
+                  </span>
+                </button>
 
-                {pub.missionId?.xpReward && (
-                    <div className="bg-purple-100 text-purple-700 text-[10px] font-extrabold px-2.5 py-1 rounded-lg shrink-0">
-                    +{pub.missionId.xpReward} XP
-                    </div>
-                )}
-                </div>
+                {pub.missionId?.xpReward ? <XpBadge value={pub.missionId.xpReward} className="mt-1 shrink-0" /> : null}
+              </header>
+
               {/* Imagen de la publicación */}
               {pub.imageUrl && !pub.imageUrl.startsWith('file:///') && (
-                <div className="relative rounded-[20px] overflow-hidden mb-3 aspect-[4/3] bg-slate-100">
-                  <img src={pub.imageUrl} alt="Misión completada" className="w-full h-full object-cover" />
-                  <div className="absolute bottom-3 right-3 bg-[#1a1f36]/80 backdrop-blur-sm text-white text-[10px] px-2.5 py-1 rounded-xl font-bold flex items-center gap-1">
-                    <CheckCircle size={12} className="text-white" /> GPS Verificado
-                  </div>
+                <div className="relative aspect-[4/3] bg-surface-muted">
+                  {brokenImages.has(pub._id) ? (
+                    <div className="flex size-full flex-col items-center justify-center gap-2 text-sm text-ink-muted">
+                      <ImageOff size={28} />
+                      No se ha podido cargar la foto
+                    </div>
+                  ) : (
+                    <img
+                      src={pub.imageUrl}
+                      alt={`Misión completada: ${pub.missionId?.title || 'Tenerife'}`}
+                      loading="lazy"
+                      onError={() => setBrokenImages((prev) => new Set(prev).add(pub._id))}
+                      className="size-full object-cover"
+                    />
+                  )}
+                  <span className="absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-pill bg-black/70 px-2.5 py-1 text-xs font-semibold text-white">
+                    <CircleCheck size={14} />
+                    Ubicación verificada
+                  </span>
                 </div>
               )}
 
               {/* Texto de la descripción */}
-              <p className="text-sm text-[#4b5563] leading-relaxed mb-3 px-1">
-                <span className="font-extrabold text-[#1a1f36] mr-1.5">{pub.userId?.username}</span>
+              <p className="px-4 pt-3 text-sm leading-relaxed">
+                <span className="mr-1.5 font-bold">{pub.userId?.username}</span>
                 {pub.descriptionPub}
               </p>
 
               {/* Barra de likes y comentarios */}
-              <div className="flex justify-between items-center px-1 border-t border-slate-50 pt-3">
-                <div className="flex gap-4">
+              <footer className="mt-3 flex items-center justify-between gap-2 border-t border-line px-2 py-1">
+                <div className="flex items-center">
                   <button
+                    type="button"
                     onClick={() => handleLike(pub._id)}
-                    className={`flex items-center gap-1.5 text-sm font-bold transition-transform active:scale-125 ${
-                      pub.isLikedByUser ? 'text-red-500' : 'text-slate-400 hover:text-red-500'
-                    }`}
+                    aria-label={pub.isLikedByUser ? 'Quitar me gusta' : 'Dar me gusta'}
+                    className={cn(ACTION_CLASS, pub.isLikedByUser ? 'text-danger' : 'text-ink-muted hover:text-ink')}
                   >
-                    <Heart size={18} fill={pub.isLikedByUser ? 'currentColor' : 'none'} />
-                    <span>{pub.likesCount}</span>
+                    <Heart
+                      size={20}
+                      fill={pub.isLikedByUser ? 'currentColor' : 'none'}
+                      className="transition-transform duration-150 active:scale-125"
+                    />
+                    <span className="tabular-nums">{pub.likesCount}</span>
                   </button>
 
                   <button
+                    type="button"
                     onClick={() => openCommentsModal(pub)}
-                    className="flex items-center gap-1.5 text-sm font-bold text-slate-400 hover:text-slate-700"
+                    className={cn(ACTION_CLASS, 'text-ink-muted hover:text-ink')}
                   >
-                    <MessageCircle size={18} />
-                    <span>{pub.commentsCount} comentarios</span>
+                    <MessageCircle size={20} />
+                    <span>
+                      <span className="tabular-nums">{pub.commentsCount}</span>{' '}
+                      {pub.commentsCount === 1 ? 'comentario' : 'comentarios'}
+                    </span>
+                    <span className="sr-only">. Abrir comentarios</span>
                   </button>
                 </div>
 
-                <span className="text-[11px] font-semibold text-slate-400">{timeAgo(pub.completedAt)}</span>
-              </div>
-            </div>
+                <time dateTime={pub.completedAt} className="pr-2 text-xs text-ink-muted">
+                  {timeAgo(pub.completedAt)}
+                </time>
+              </footer>
+            </article>
           );
         })}
 
-        {/* Spinner de carga al hacer scroll */}
-        {loading && (
-          <div className="flex justify-center p-4">
-            <Loader2 size={24} className="animate-spin text-green-500" />
-          </div>
+        {loading && <LoadingState label="Cargando más publicaciones" className="py-6" />}
+
+        {failedPage !== null && (
+          <Notice tone="error" role="alert">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span>No se han podido cargar más publicaciones.</span>
+              <Button size="sm" variant="secondary" onClick={() => fetchFeed(failedPage)}>
+                Reintentar
+              </Button>
+            </div>
+          </Notice>
         )}
 
-        {!hasMore && publications.length > 0 && (
-          <p className="text-center text-xs font-semibold text-slate-400 my-4">¡Has visto todas las publicaciones!</p>
+        {!hasMore && (
+          <p className="py-4 text-center text-sm text-ink-muted">¡Has visto todas las publicaciones!</p>
         )}
       </div>
+    );
+  };
+
+  return (
+    <PageContainer width="sm">
+      <PageHeader
+        title="Muro Guanche"
+        description="Misiones verificadas en tiempo real"
+        actions={
+          <Button
+            variant="secondary"
+            size="sm"
+            icon={<Trophy size={16} className="text-coin-soft-ink" />}
+            onClick={() => navigate('/ranking')}
+          >
+            <span>Ver Ranking</span>
+            <ChevronRight size={16} className="-mr-1" />
+          </Button>
+        }
+      />
+
+      <div className="mt-6">{renderFeed()}</div>
 
       {/* Modal de Comentarios */}
-      {selectedPubForComments && (
-        <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] flex justify-center items-end sm:items-center p-0 sm:p-4">
-          <div className="bg-white w-full max-w-md rounded-t-[32px] sm:rounded-3xl p-5 shadow-2xl flex flex-col h-[75vh] max-h-[600px] animate-in slide-in-from-bottom duration-200">
-            {/* Header del Modal */}
-            <div className="flex justify-between items-center border-b border-slate-100 pb-3 mb-3">
-              <h3 className="font-extrabold text-slate-800 text-base">Comentarios</h3>
-              <button
-                onClick={() => setSelectedPubForComments(null)}
-                className="p-1 text-slate-400 hover:text-slate-600 bg-slate-100 rounded-full"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            {/* Lista de Comentarios */}
-            <div className="flex-1 overflow-y-auto flex flex-col gap-3 pr-1">
-              {loadingComments ? (
-                <div className="flex justify-center py-8">
-                  <Loader2 size={24} className="animate-spin text-green-500" />
-                </div>
-              ) : comments.length === 0 ? (
-                <p className="text-center text-xs text-slate-400 py-8">Sé el primero en comentar esta hazaña.</p>
-              ) : (
-                comments.map((c: any) => (
-                  <div key={c._id} className="flex gap-2.5 items-start bg-slate-50 p-3 rounded-2xl">
-                      <img
+      <Modal
+        open={Boolean(selectedPubForComments)}
+        onClose={() => setSelectedPubForComments(null)}
+        closeLabel="Cerrar comentarios"
+        title="Comentarios"
+        description={selectedPubForComments?.missionId?.title}
+        footer={
+          <form onSubmit={postComment} className="flex w-full items-center gap-2">
+            <Input
+              type="text"
+              aria-label="Escribe un comentario"
+              placeholder="Escribe un comentario..."
+              value={newComment}
+              onChange={(e) => setNewComment(e.target.value)}
+              className="min-w-0 flex-1"
+            />
+            <IconButton
+              type="submit"
+              variant="primary"
+              label="Enviar comentario"
+              icon={postingComment ? <Spinner size={18} /> : <Send size={18} />}
+              disabled={postingComment || !newComment.trim()}
+            />
+          </form>
+        }
+      >
+        <div className="min-h-40">
+          {loadingComments ? (
+            <LoadingState label="Cargando comentarios..." />
+          ) : commentsFailed ? (
+            <Notice tone="error" role="alert">
+              No se han podido cargar los comentarios. Cierra y vuelve a abrirlos.
+            </Notice>
+          ) : comments.length === 0 ? (
+            <p className="py-10 text-center text-sm text-ink-muted">Sé el primero en comentar esta hazaña.</p>
+          ) : (
+            <ul className="grid grid-cols-1 gap-3">
+              {comments.map((c) => (
+                <li key={c._id} className="flex items-start gap-2.5">
+                  {/* El avatar repite el enlace del nombre: fuera del orden de tabulación y oculto al lector */}
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    aria-hidden="true"
+                    onClick={() => handleGoToProfile(c.userId)}
+                    className="shrink-0 rounded-pill"
+                  >
+                    <img
                       src={getSafeImageUrl(c.userId?.avatarUrl, c.userId?.username || 'user')}
-                      alt={c.userId?.username || 'Usuario'}
-                      onClick={() => handleGoToProfile(c.userId)}
-                      className="w-8 h-8 rounded-full object-cover cursor-pointer hover:ring-2 hover:ring-green-500 transition-all"
-                      />
-                      <div className="flex-1 min-w-0">
-                      <div className="flex justify-between items-baseline mb-0.5">
-                          <span 
-                          onClick={() => handleGoToProfile(c.userId?._id)}
-                          className="font-bold text-xs text-slate-800 cursor-pointer hover:text-green-600 transition-colors"
-                          >
-                          {c.userId?.username}
-                          </span>
-                          <span className="text-[10px] text-slate-400">{timeAgo(c.postedAt)}</span>
-                      </div>
-                      <p className="text-xs text-slate-600 leading-normal">{c.text}</p>
-                      </div>
+                      alt=""
+                      className="size-9 rounded-pill bg-surface-muted object-cover"
+                    />
+                  </button>
+                  <div className="min-w-0 flex-1 rounded-card bg-surface-muted px-3 py-2">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleGoToProfile(c.userId)}
+                        className="truncate rounded-[0.25rem] text-sm font-bold underline-offset-4 hover:underline"
+                      >
+                        {c.userId?.username}
+                      </button>
+                      <time dateTime={c.postedAt} className="shrink-0 text-xs text-ink-muted">
+                        {timeAgo(c.postedAt)}
+                      </time>
+                    </div>
+                    <p className="text-sm leading-normal break-words">{c.text}</p>
                   </div>
-                ))
-              )}
-            </div>
-
-            {/* Input de Nuevo Comentario */}
-            <form onSubmit={postComment} className="flex items-center gap-2 border-t border-slate-100 pt-3 mt-2">
-              <input
-                type="text"
-                placeholder="Escribe un comentario..."
-                value={newComment}
-                onChange={(e) => setNewComment(e.target.value)}
-                className="flex-1 bg-slate-100 text-xs font-medium text-slate-800 rounded-full px-4 py-2.5 outline-none focus:ring-1 focus:ring-green-500"
-              />
-              <button
-                type="submit"
-                disabled={postingComment || !newComment.trim()}
-                className="bg-green-500 text-white p-2.5 rounded-full disabled:bg-slate-300 transition-colors"
-              >
-                {postingComment ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
-              </button>
-            </form>
-          </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
-      )}
-    </div>
+      </Modal>
+    </PageContainer>
   );
 };

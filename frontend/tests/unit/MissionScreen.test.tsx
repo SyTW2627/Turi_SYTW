@@ -1,8 +1,9 @@
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import { MemoryRouter } from 'react-router-dom';
+import axios from 'axios';
 import missionsReducer, { type IMission } from '../../src/store/slices/missionsSlice';
 import { MissionsScreen } from '../../src/pages/Missions/MissionScreen';
 
@@ -41,14 +42,46 @@ const renderWithRole = (role: string) => {
 };
 
 describe('MissionsScreen (Unit)', () => {
-  it('NO debe mostrar el botón "Gestionar Misiones" a un usuario normal', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // El componente siempre recarga las misiones del servidor al montarse
+    vi.mocked(axios.get).mockResolvedValue({ data: [mockMission] });
+  });
+
+  it('NO debe mostrar el botón "Gestionar Misiones" a un usuario normal', async () => {
     renderWithRole('user');
-    expect(screen.getByText('Sendero de Anaga')).toBeInTheDocument();
+    // findBy espera a que termine la carga
+    expect(await screen.findByText('Sendero de Anaga')).toBeInTheDocument();
     expect(screen.queryByText('Gestionar Misiones')).not.toBeInTheDocument();
   });
 
-  it('SÍ debe mostrar el botón "Gestionar Misiones" a un admin', () => {
+  it('SÍ debe mostrar el botón "Gestionar Misiones" a un admin', async () => {
     renderWithRole('admin');
-    expect(screen.getByText('Gestionar Misiones')).toBeInTheDocument();
+    expect(await screen.findByText('Gestionar Misiones')).toBeInTheDocument();
+  });
+
+  it('cada misión es un enlace al mapa y la búsqueda vacía ofrece borrarla', async () => {
+    renderWithRole('user');
+    expect(await screen.findByRole('link', { name: /Sendero de Anaga/ })).toHaveAttribute('href', '/mapa');
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Buscar misiones por nombre o municipio' }), {
+      target: { value: 'Teide' },
+    });
+    expect(screen.getByRole('heading', { name: 'No hay misiones con esa búsqueda' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Borrar búsqueda' }));
+    expect(screen.getByText('Sendero de Anaga')).toBeInTheDocument();
+  });
+
+  it('si falla la carga muestra el error y permite reintentar', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.mocked(axios.get).mockRejectedValueOnce(new Error('red')).mockResolvedValue({ data: [mockMission] });
+    renderWithRole('user');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se han podido cargar las misiones');
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
+
+    expect(await screen.findByText('Sendero de Anaga')).toBeInTheDocument();
+    expect(axios.get).toHaveBeenCalledTimes(2);
   });
 });

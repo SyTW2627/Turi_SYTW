@@ -8,8 +8,9 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import userRoutes from '../../src/routes/userRoutes.js';
 import User from '../../src/models/User.js';
 import '../../src/models/Badge.js';
+import '../helpers/auth.js';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'default_secret_key';
+const JWT_SECRET = process.env.JWT_SECRET as string;
 
 const app = express();
 app.use(express.json());
@@ -76,5 +77,32 @@ describe('GET /api/users/:id - Perfil de Usuario', () => {
 
     expect(response.status).toBe(404);
     expect(response.body.message).toBe('Usuario no encontrado');
+  });
+});
+
+describe('GET /api/users/me - Perfil propio', () => {
+  it('devuelve las monedas y el rol del usuario autenticado, sin contraseña', async () => {
+    const me = await User.create({
+      username: 'Ahorrador',
+      email: 'ahorro@test.com',
+      passwordHash: 'secreto',
+      coins: 777,
+    });
+    const token = jwt.sign({ id: me._id, role: 'tourist' }, JWT_SECRET);
+
+    const response = await request(app)
+      .get('/api/users/me')
+      .set('Cookie', [`token=${token}`]);
+
+    expect(response.status).toBe(200);
+    expect(response.body.coins).toBe(777);
+    expect(response.body.role).toBe('tourist');
+    expect(response.body.passwordHash).toBeUndefined();
+  });
+
+  it('devuelve 401 sin sesión', async () => {
+    const response = await request(app).get('/api/users/me');
+
+    expect(response.status).toBe(401);
   });
 });

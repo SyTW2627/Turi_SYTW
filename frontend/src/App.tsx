@@ -14,11 +14,14 @@ import { BusinessDashboard } from './pages/Business/BusinessDashboard';
 import { AdminMissionsScreen } from './pages/Admin/AdminMissionsScreen';
 import { SocialFeed } from './pages/Social/SocialFeed';
 import { UserProfileScreen } from './pages/Profile/UserProfileScreen';
+import { LeaderboardScreen } from './pages/Ranking/LeaderboardScreen';
 import { useSelector } from 'react-redux';
 import { store, type RootState } from './store';
 import { logoutSuccess } from './store/slices/authSlice';
 
 import axios from 'axios';
+import { WelcomeScreen } from './pages/Welcome/WelcomeScreen';
+import { BusinessLayout } from './components/businessLayout';
 
 axios.defaults.withCredentials = true;
 
@@ -33,7 +36,6 @@ axios.interceptors.response.use(
   }
 );
 
-
 const PrivateRoute = () => {
   const isAuthenticated = useSelector((state: RootState) => state.auth.isAuthenticated);
   return isAuthenticated ? <Outlet /> : <Navigate to="/login" replace />;
@@ -47,7 +49,7 @@ const BusinessRoute = () => {
   }
 
   if (role !== 'business' && role !== 'admin') {
-    return <Navigate to="/" replace />;
+    return <Navigate to="/comunidad" replace />;
   }
 
   return <Outlet />;
@@ -61,7 +63,7 @@ const AdminRoute = () => {
   }
 
   if (role !== 'admin') {
-    return <Navigate to="/" replace />;
+    return <Navigate to={role === 'business' ? '/comercio' : '/comunidad'} replace />;
   }
 
   return <Outlet />;
@@ -72,14 +74,18 @@ function App() {
     <BrowserRouter>
       <Routes>
         {/* Rutas Públicas / Autenticación (No llevan la barra inferior) */}
+        <Route path="/" element={<WelcomeScreen />} />
         <Route path="/login" element={<LoginScreen />} />
         <Route path="/registro" element={<RegisterScreen />} />
 
         {/* Rutas del Panel de Comercio */}
         <Route element={<BusinessRoute />}>
-          <Route path="/comercio" element={<BusinessDashboard />} />
-          <Route path="/comercio/validar" element={<ScanCoupon />} />
-          <Route path="/comercio/recompensas" element={<ManageRewards />} />
+          <Route element={<BusinessLayout />}>
+            <Route path="/comercio" element={<BusinessDashboard />} />
+            <Route path="/comercio/validar" element={<ScanCoupon />} />
+            <Route path="/comercio/recompensas" element={<ManageRewards />} />
+            <Route path="/comercio/perfil" element={<ProfileScreen />} />
+          </Route>
         </Route>
 
         {/* Rutas exclusivas de Administración */}
@@ -89,22 +95,22 @@ function App() {
           </Route>
         </Route>
 
-        {/* Rutas Privadas / Principales del Jugador (Envueltas en MainLayout para tener BottomNav) */}
+        {/* Rutas Privadas / Principales del Jugador */}
         <Route element={<PrivateRoute />}>
           <Route element={<MainLayout />}>
-            <Route path="/" element={<MapView />} />
+            <Route path="/mapa" element={<MapView />} />
             <Route path="/perfil" element={<ProfileScreen />} />
             <Route path="/perfil/:id" element={<UserProfileScreen />} />
             <Route path="/mision/:id" element={<MissionCamera />} />
-
             <Route path="/misiones" element={<MissionsScreen />} />
             <Route path="/tienda" element={<TiendaScreen />} />
             <Route path="/monedero" element={<MonederoScreen />} />
             <Route path="/comunidad" element={<SocialFeed />} />
+            <Route path="/ranking" element={<LeaderboardScreen />} />
           </Route>
         </Route>
 
-        {/* Ruta comodín: Si el usuario escribe una URL que no existe, lo mandamos al mapa */}
+        {/* Ruta comodín */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

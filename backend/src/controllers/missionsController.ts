@@ -63,16 +63,18 @@ export const createMission = async (req: Request, res: Response): Promise<void> 
   }
 };
 
-import { grantRewardsToUser } from '../services/xpEngine.js';
+import { completeMissionForUser, parseCoordinates } from '../services/xpEngine.js';
 
 // Completar una misión y asignar XP + Monedas al usuario
-export const completeMission = async (req: Request, res: Response): Promise<void> => {
+export const completeMission = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
-    const { userId, imageUrl } = req.body;
+    const { imageUrl, lat, lng } = req.body;
+    // El usuario sale siempre del token, nunca del body
+    const userId = req.user?.id;
 
     if (!userId) {
-      res.status(400).json({ error: 'El userId es obligatorio para completar la misión' });
+      res.status(401).json({ error: 'No autenticado' });
       return;
     }
 
@@ -82,13 +84,23 @@ export const completeMission = async (req: Request, res: Response): Promise<void
       return;
     }
 
-    // Asignar XP, monedas y municipio (si el modelo Mission tiene municipality)
-    const rewardResult = await grantRewardsToUser(
-      userId,
-      mission.xpReward || 0,
-      mission.coinReward || 0,
-      (mission as any).municipality
-    );
+    const coords = parseCoordinates(lat, lng);
+    if (!coords) {
+      res.status(400).json({ error: 'Se necesita tu ubicación para completar la misión' });
+      return;
+    }
+
+    // Valida el radio, marca la misión como completada (una sola vez) y da la recompensa
+    const completion = await completeMissionForUser(userId, mission, coords);
+    if (completion.status === 'out_of_range') {
+      res.status(403).json({ error: 'Estás fuera del radio de la misión' });
+      return;
+    }
+    if (completion.status === 'already_completed') {
+      res.status(409).json({ error: 'Ya completaste esta misión' });
+      return;
+    }
+    const rewardResult = completion.reward;
 
     res.status(200).json({
       message: rewardResult.leveledUp
