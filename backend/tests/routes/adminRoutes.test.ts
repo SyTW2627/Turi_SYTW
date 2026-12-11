@@ -239,3 +239,53 @@ describe('POST /api/admin/coupons/validate', () => {
     expect((await Business.findById(business._id))?.totalScannedCoupons).toBe(1);
   });
 });
+
+describe('DELETE /api/admin/rewards/:id', () => {
+  it('elimina una recompensa existente y la borra de la base de datos', async () => {
+    const { business, cookie } = await createBusinessOwner();
+    const reward = await createReward(business._id);
+
+    const res = await request(app)
+      .delete(`/api/admin/rewards/${reward._id}`)
+      .set('Cookie', cookie);
+
+    expect(res.status).toBe(200);
+    expect(await Reward.findById(reward._id)).toBeNull();
+  });
+
+  it('devuelve 404 si la recompensa no existe', async () => {
+    const fakeId = new mongoose.Types.ObjectId();
+
+    const res = await request(app)
+      .delete(`/api/admin/rewards/${fakeId}`)
+      .set('Cookie', authCookie(someUserId(), 'admin'));
+
+    expect(res.status).toBe(404);
+  });
+});
+
+describe('GET /api/admin/businesses y /api/admin/business/stats', () => {
+  it('devuelve la lista de comercios para un admin', async () => {
+    await createBusiness();
+    await createBusiness();
+
+    const res = await request(app)
+      .get('/api/admin/businesses')
+      .set('Cookie', authCookie(someUserId(), 'admin'));
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toHaveLength(2);
+  });
+
+  it('devuelve las estadísticas del comercio autenticado', async () => {
+    const { business, cookie } = await createBusinessOwner();
+    await createReward(business._id);
+
+    const res = await request(app)
+      .get('/api/admin/business/stats')
+      .set('Cookie', cookie);
+
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+  });
+});

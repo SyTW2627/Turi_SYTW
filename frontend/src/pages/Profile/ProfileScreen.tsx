@@ -47,6 +47,8 @@ export const ProfileScreen = () => {
 
   const [isEditing, setIsEditing] = useState(false);
   const [editForm, setEditForm] = useState({ username: '', email: '' });
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const avatarInputRef = useRef<HTMLInputElement>(null);
 
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [passwordForm, setPasswordForm] = useState({
@@ -95,11 +97,43 @@ export const ProfileScreen = () => {
     }
   };
 
+  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      if (typeof reader.result === 'string') {
+        setAvatarPreview(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleSave = async () => {
-    if (profile) {
-      setProfile({ ...profile, username: editForm.username, email: editForm.email });
+    if (!profile) return;
+    try {
+      const payload: { username: string; email: string; avatarUrl?: string } = {
+        username: editForm.username,
+        email: editForm.email,
+      };
+      if (avatarPreview) {
+        payload.avatarUrl = avatarPreview;
+      }
+    
+      const { data } = await axios.put('/api/users/me', payload);
+    
+      setProfile({
+        ...profile,
+        username: data.username ?? editForm.username,
+        email: data.email ?? editForm.email,
+        avatarUrl: data.avatarUrl ?? profile.avatarUrl,
+      });
+      setAvatarPreview(null);
+      setIsEditing(false);
+    } catch (err) {
+      console.error('Error al guardar el perfil:', err);
     }
-    setIsEditing(false);
   };
 
   const handlePasswordChange = async (e: React.FormEvent) => {
@@ -163,7 +197,11 @@ export const ProfileScreen = () => {
         <div className={cn('flex gap-4 sm:gap-5', isEditing ? 'flex-col sm:flex-row sm:items-start' : 'items-center')}>
           <div className="relative shrink-0 self-start">
             <img
-              src={profile.avatarUrl || `https://api.dicebear.com/7.x/${isBusiness ? 'initials' : 'avataaars'}/svg?seed=${profile.username}`}
+              src={
+                avatarPreview ||
+                profile.avatarUrl ||
+                `https://api.dicebear.com/7.x/${isBusiness ? 'initials' : 'avataaars'}/svg?seed=${profile.username}`
+              }
               alt={isBusiness ? 'Logo del comercio' : 'Avatar del usuario'}
               className={cn(
                 'size-20 rounded-pill bg-surface-muted object-cover ring-4 sm:size-24',
@@ -171,13 +209,23 @@ export const ProfileScreen = () => {
               )}
             />
             {isEditing && (
-              <IconButton
-                label="Cambiar foto de perfil"
-                variant="primary"
-                size="sm"
-                icon={<Camera size={16} />}
-                className="absolute -right-1 -bottom-1 ring-2 ring-surface"
-              />
+              <>
+                <input
+                  ref={avatarInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleAvatarChange}
+                  className="hidden"
+                />
+                <IconButton
+                  label="Cambiar foto de perfil"
+                  variant="primary"
+                  size="sm"
+                  icon={<Camera size={16} />}
+                  onClick={() => avatarInputRef.current?.click()}
+                  className="absolute -right-1 -bottom-1 ring-2 ring-surface"
+                />
+              </>
             )}
           </div>
 
