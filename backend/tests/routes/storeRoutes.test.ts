@@ -9,6 +9,7 @@ import storeRoutes from '../../src/routes/storeRoutes.js';
 import Reward from '../../src/models/Reward.js';
 import Coupon from '../../src/models/Coupon.js';
 import User from '../../src/models/User.js';
+import '../../src/models/Business.js';
 
 const app = express();
 app.use(express.json());
@@ -90,5 +91,51 @@ describe('POST /api/store/redeem', () => {
     expect(coins.sort()).toEqual([100, 50]);
     expect((await Reward.findById(reward._id))?.stock).toBe(0);
     expect(await Coupon.countDocuments()).toBe(1);
+  });
+});
+
+describe('POST /api/store/rewards', () => {
+  it('devuelve el catálogo de recompensas disponibles', async () => {
+    await createReward(5);
+    await createReward(0);
+    const user = await createUser('explorador', 100);
+
+    const res = await request(app)
+      .post('/api/store/rewards')
+      .set('Cookie', authCookie(user._id.toString(), 'tourist'))
+      .send({});
+
+    expect(res.status).toBe(200);
+    const list = Array.isArray(res.body) ? res.body : res.body.data;
+    expect(Array.isArray(list)).toBe(true);
+    expect(list.length).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe('GET /api/store/my-coupons', () => {
+  it('devuelve los cupones del usuario autenticado', async () => {
+    const reward = await createReward(3);
+    const user = await createUser('comprador', 100);
+    await redeem(user._id.toString(), reward._id.toString());
+
+    const res = await request(app)
+      .get('/api/store/my-coupons')
+      .set('Cookie', authCookie(user._id.toString(), 'tourist'));
+
+    expect(res.status).toBe(200);
+    const coupons = Array.isArray(res.body) ? res.body : res.body.data;
+    expect(coupons).toHaveLength(1);
+  });
+
+  it('devuelve una lista vacía si el usuario no tiene cupones', async () => {
+    const user = await createUser('nuevo', 100);
+
+    const res = await request(app)
+      .get('/api/store/my-coupons')
+      .set('Cookie', authCookie(user._id.toString(), 'tourist'));
+
+    expect(res.status).toBe(200);
+    const coupons = Array.isArray(res.body) ? res.body : res.body.data;
+    expect(coupons).toHaveLength(0);
   });
 });

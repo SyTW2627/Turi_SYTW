@@ -147,3 +147,94 @@ describe('GET /api/social/feed', () => {
     expect(res.body.data.map((p: { descriptionPub: string }) => p.descriptionPub)).toEqual(['reciente', 'antigua']);
   });
 });
+
+describe('POST /api/social/publications/:id/like', () => {
+  it('permite dar y quitar me gusta a una publicación', async () => {
+    const mission = await createMission();
+    const user = await createUser();
+    const pub = await Publication.create({
+      userId: user._id,
+      missionId: mission._id,
+      imageUrl: 'https://img.test/foto.jpg',
+      descriptionPub: 'Foto en el mirador',
+      validationCoords: { type: 'Point', coordinates: [MISSION_LNG, MISSION_LAT] },
+    });
+
+    const cookie = authCookie(user._id.toString(), 'tourist');
+
+    // Dar like
+    const firstLike = await request(app)
+      .post(`/api/social/publications/${pub._id}/like`)
+      .set('Cookie', cookie);
+    expect(firstLike.status).toBe(200);
+    expect((await Publication.findById(pub._id))?.likes.map(String)).toContain(user._id.toString());
+
+    // Quitar like
+    const secondLike = await request(app)
+      .post(`/api/social/publications/${pub._id}/like`)
+      .set('Cookie', cookie);
+    expect(secondLike.status).toBe(200);
+    expect((await Publication.findById(pub._id))?.likes.map(String)).not.toContain(user._id.toString());
+  });
+
+  it('devuelve 404 si la publicación no existe', async () => {
+    const user = await createUser();
+    const fakeId = new mongoose.Types.ObjectId();
+
+    const res = await request(app)
+      .post(`/api/social/publications/${fakeId}/like`)
+      .set('Cookie', authCookie(user._id.toString(), 'tourist'));
+
+    expect(res.status).toBe(404);
+  });
+});
+
+describe('GET y POST /api/social/publications/:id/comments', () => {
+  it('añade un comentario y lo devuelve al listar comentarios', async () => {
+    const mission = await createMission();
+    const user = await createUser();
+    const pub = await Publication.create({
+      userId: user._id,
+      missionId: mission._id,
+      imageUrl: 'https://img.test/foto.jpg',
+      descriptionPub: 'Foto con comentarios',
+      validationCoords: { type: 'Point', coordinates: [MISSION_LNG, MISSION_LAT] },
+    });
+    const cookie = authCookie(user._id.toString(), 'tourist');
+
+    const postRes = await request(app)
+      .post(`/api/social/publications/${pub._id}/comments`)
+      .set('Cookie', cookie)
+      .send({ text: '¡Qué fotaza!' });
+
+    expect([200, 201]).toContain(postRes.status);
+
+    const getRes = await request(app)
+      .get(`/api/social/publications/${pub._id}/comments`)
+      .set('Cookie', cookie);
+
+    expect(getRes.status).toBe(200);
+    const comments = Array.isArray(getRes.body) ? getRes.body : getRes.body.data;
+    expect(comments).toHaveLength(1);
+    expect(comments[0].text).toBe('¡Qué fotaza!');
+  });
+
+  it('devuelve 400 si el comentario está vacío', async () => {
+    const mission = await createMission();
+    const user = await createUser();
+    const pub = await Publication.create({
+      userId: user._id,
+      missionId: mission._id,
+      imageUrl: 'https://img.test/foto.jpg',
+      descriptionPub: 'Foto sin comentario',
+      validationCoords: { type: 'Point', coordinates: [MISSION_LNG, MISSION_LAT] },
+    });
+
+    const res = await request(app)
+      .post(`/api/social/publications/${pub._id}/comments`)
+      .set('Cookie', authCookie(user._id.toString(), 'tourist'))
+      .send({ text: '   ' });
+
+    expect(res.status).toBe(400);
+  });
+});
