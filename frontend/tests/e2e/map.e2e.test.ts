@@ -31,9 +31,10 @@ describe('E2E: Mapa Interactivo de Misiones', () => {
     );
     expect(await mapContainer.isDisplayed()).toBe(true);
 
-    // 2. Esperar a que aparezca al menos un marcador de misión
+    // 2. Esperar a que aparezca al menos un marcador de misión (.turi-pin: el punto de "Tu ubicación"
+    //    también es un .leaflet-marker-icon, se pinta antes y puede quedar fuera del mapa)
     const firstMarker = await driver.wait(
-      until.elementLocated(By.css('.leaflet-marker-icon')),
+      until.elementLocated(By.css('.leaflet-marker-icon.turi-pin')),
       8000
     );
     expect(await firstMarker.isDisplayed()).toBe(true);

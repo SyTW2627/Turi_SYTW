@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import Webcam from 'react-webcam';
-import { Camera, CircleAlert, CircleCheck, RefreshCw, Send, Trophy, X } from 'lucide-react';
+import { Camera, CircleAlert, CircleCheck, ImagePlus, RefreshCw, Send, Trophy, X } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import axios from 'axios';
@@ -11,7 +11,26 @@ import { Field, Textarea } from './ui/field';
 import { CoinBadge, XpBadge } from './ui/badge';
 import { LoadingState, Notice } from './ui/feedback';
 import { Modal } from './ui/modal';
+import { Spinner } from './ui/spinner';
 import { toast } from './ui/toast';
+import {
+  ACCEPTED_PHOTO_TYPES,
+  MAX_PHOTO_AGE_DAYS,
+  calculateDistance,
+  checkPhotoFile,
+  readPhotoMetadata,
+  validatePhotoMetadata,
+} from './photoMetadata';
+
+/** Foto subida desde el dispositivo ya validada: se envían su archivo y las coordenadas de su EXIF. */
+interface UploadedPhoto {
+  file: File;
+  previewUrl: string;
+  lat: number;
+  lng: number;
+  takenAt: Date;
+  distance: number;
+}
 
 // Pasar de DataURL a File para poder subir la imagen al backend
 const dataURLtoFile = (dataurl: string, filename: string): File => {
@@ -24,22 +43,6 @@ const dataURLtoFile = (dataurl: string, filename: string): File => {
     u8arr[n] = bstr.charCodeAt(n);
   }
   return new File([u8arr], filename, { type: mime });  // Crear un objeto File a partir del array de bytes y el tipo MIME
-};
-
-// Fórmula de Haversine para calcular la distancia entre dos puntos geográficos
-const calculateDistance = (lat1: number, lon1: number, lat2: number, lon2: number) => {
-  const R = 6371e3; // Radio de la Tierra en metros
-  const calcLat1 = (lat1 * Math.PI) / 180;
-  const calcLat2 = (lat2 * Math.PI) / 180;
-  const deltaLat = ((lat2 - lat1) * Math.PI) / 180;
-  const deltaLon = ((lon2 - lon1) * Math.PI) / 180;
-
-  const a =
-    Math.sin(deltaLat / 2) * Math.sin(deltaLat / 2) +
-    Math.cos(calcLat1) * Math.cos(calcLat2) * Math.sin(deltaLon / 2) * Math.sin(deltaLon / 2);
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-
-  return Math.round(R * c); // Distancia en metros
 };
 
 export default function MissionCamera() {
@@ -61,6 +64,18 @@ export default function MissionCamera() {
   const [description, setDescription] = useState<string>('');
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [rewardModal, setRewardModal] = useState<any | null>(null);
+  // Subida de una foto del dispositivo (en lugar de hacerla en el momento)
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [uploadedPhoto, setUploadedPhoto] = useState<UploadedPhoto | null>(null);
+  const [checkingPhoto, setCheckingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+
+  // Libera la vista previa de la foto subida al cambiarla o al salir de la pantalla
+  useEffect(() => {
+    return () => {
+      if (uploadedPhoto) URL.revokeObjectURL(uploadedPhoto.previewUrl);
+    };
+  }, [uploadedPhoto]);
 
   // Obtener misión desde el backend usando el ID de la URL
   useEffect(() => {
@@ -129,11 +144,44 @@ export default function MissionCamera() {
     }
   }, [webcamRef]);
 
-  // Retomar la foto
+  // Retomar la foto (o elegir otra si era de la galería)
   const handleRetakePhoto = () => {
     setCapturedImage(null);
+    setUploadedPhoto(null);
     setDescription('');
     setUploadError(null);
+  };
+
+  // Foto elegida del dispositivo: debe ser de los últimos días y estar hecha dentro del radio de la misión
+  const handlePhotoSelected = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = ''; // Permite volver a elegir el mismo archivo
+    if (!file || !mission) return;
+
+    setPhotoError(null);
+    const fileProblem = checkPhotoFile(file);
+    if (fileProblem) {
+      setPhotoError(fileProblem);
+      return;
+    }
+
+    try {
+      setCheckingPhoto(true);
+      const check = validatePhotoMetadata(await readPhotoMetadata(file), mission);
+      if (!check.ok) {
+        setPhotoError(check.reason);
+        return;
+      }
+      const previewUrl = URL.createObjectURL(file);
+      setUploadedPhoto({ file, previewUrl, lat: check.lat, lng: check.lng, takenAt: check.takenAt, distance: check.distance });
+      setCapturedImage(previewUrl);
+      setUploadError(null);
+    } catch (error) {
+      console.error('Error leyendo los metadatos de la foto:', error);
+      setPhotoError('No se ha podido leer la información de la foto. Prueba con otra o usa la cámara de la misión.');
+    } finally {
+      setCheckingPhoto(false);
+    }
   };
 
   // Botones de prueba
@@ -160,16 +208,18 @@ export default function MissionCamera() {
       setUploadError(null);
       const token = localStorage.getItem('token');
 
-      // Convertir la imagen base64 tomada a un archivo físico para Multer/Cloudinary
-      const imageFile = dataURLtoFile(capturedImage, `mission-${id}-${Date.now()}.jpg`);
+      // Foto de la galería: su archivo y la ubicación de su EXIF (el backend valida el radio con ella).
+      // Foto de la cámara: la imagen base64 pasada a archivo y la ubicación en vivo.
+      const imageFile = uploadedPhoto?.file ?? dataURLtoFile(capturedImage, `mission-${id}-${Date.now()}.jpg`);
+      const coords = uploadedPhoto ? { lat: uploadedPhoto.lat, lng: uploadedPhoto.lng } : userLocation;
 
       const formData = new FormData();
       formData.append('missionId', mission._id);
       formData.append('descriptionPub', description.trim());
       formData.append('image', imageFile);
-      if (userLocation) {
-        formData.append('lat', userLocation.lat.toString());
-        formData.append('lng', userLocation.lng.toString());
+      if (coords) {
+        formData.append('lat', coords.lat.toString());
+        formData.append('lng', coords.lng.toString());
       }
 
       // Publicación en el Muro Guanche
@@ -211,11 +261,31 @@ export default function MissionCamera() {
     <div className="flex h-app w-full flex-col bg-bg">
       {/* Visor: siempre oscuro, como el de una cámara */}
       <div className="relative min-h-0 flex-1 overflow-hidden bg-black text-white">
-        {!cameraActive ? (
+        {/* Con foto (de la cámara o del dispositivo) se muestra siempre, aunque la cámara no esté activa */}
+        {capturedImage ? (
+          <div className="relative h-full w-full">
+            <img
+              src={capturedImage}
+              alt={`Tu foto para la misión ${mission.title}`}
+              // La foto del dispositivo se ve entera; la de la cámara llena el visor como antes
+              className={cn('absolute top-0 left-0 h-full w-full', uploadedPhoto ? 'object-contain' : 'object-cover')}
+            />
+            {/* Botón para repetir la foto */}
+            <Button
+              size="sm"
+              variant="secondary"
+              icon={<RefreshCw size={16} />}
+              onClick={handleRetakePhoto}
+              className="absolute right-3 bottom-3"
+            >
+              {uploadedPhoto ? 'Cambiar Foto' : 'Repetir Foto'}
+            </Button>
+          </div>
+        ) : !cameraActive ? (
           <div className="flex h-full w-full flex-col items-center justify-center gap-4 p-6 text-center">
             {cameraError ? (
               <Notice tone="error" title="No hay acceso a la cámara" className="max-w-xs text-left">
-                <p>Permite el acceso a la cámara en tu navegador y vuelve a abrir la misión.</p>
+                <p>Permite el acceso a la cámara en tu navegador o sube una foto del dispositivo.</p>
                 <p className="mt-1 text-xs">{cameraError}</p>
               </Notice>
             ) : (
@@ -224,7 +294,7 @@ export default function MissionCamera() {
               </Button>
             )}
           </div>
-        ) : !capturedImage ? (
+        ) : (
           <Webcam
             ref={webcamRef}
             audio={false}
@@ -239,24 +309,6 @@ export default function MissionCamera() {
               left: 0,
             }}
           />
-        ) : (
-          <div className="relative h-full w-full">
-            <img
-              src={capturedImage}
-              alt={`Tu foto para la misión ${mission.title}`}
-              className="absolute top-0 left-0 h-full w-full object-cover"
-            />
-            {/* Botón para repetir la foto */}
-            <Button
-              size="sm"
-              variant="secondary"
-              icon={<RefreshCw size={16} />}
-              onClick={handleRetakePhoto}
-              className="absolute right-3 bottom-3"
-            >
-              Repetir Foto
-            </Button>
-          </div>
         )}
 
         {/* Cabecera sobre el visor (la sombra superior asegura el contraste del texto blanco) */}
@@ -273,8 +325,8 @@ export default function MissionCamera() {
             <p className="text-xs font-semibold text-white/85">Misión con verificación de ubicación</p>
             <h1 className="line-clamp-2 text-lg font-bold leading-snug">{mission.title}</h1>
           </div>
-          {/* Indicador de Rango GPS */}
-          {distance !== null && (
+          {/* Indicador de Rango GPS (en vivo; con una foto de la galería cuenta la ubicación de la foto) */}
+          {distance !== null && !uploadedPhoto && (
             <span
               className={cn(
                 'mt-1 inline-flex shrink-0 items-center gap-1 rounded-pill px-2.5 py-1 text-xs font-bold',
@@ -348,8 +400,33 @@ export default function MissionCamera() {
                   : `Acércate más: tienes que estar a menos de ${mission.validationRadiusMeters} m.`}
             </p>
 
-            {/* Botón Obturador de la Cámara */}
-            <div className="mt-3 flex flex-col items-center gap-1.5">
+            {/* Obturador en el centro y, a su izquierda, la galería (como en las apps de cámara) */}
+            <div className="mt-3 grid grid-cols-[1fr_auto_1fr] items-center">
+              {/* Alternativa: subir una foto del dispositivo hecha en el lugar de la misión */}
+              <div className="flex justify-center">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept={ACCEPTED_PHOTO_TYPES.join(',')}
+                  aria-label="Elegir una foto del dispositivo"
+                  onChange={handlePhotoSelected}
+                  hidden
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={checkingPhoto}
+                  aria-busy={checkingPhoto || undefined}
+                  className="flex flex-col items-center gap-1 rounded-control px-2 py-1 text-xs font-semibold text-ink transition-colors hover:bg-surface-muted disabled:opacity-60"
+                >
+                  <span className="flex size-11 items-center justify-center rounded-pill border border-line-strong bg-surface">
+                    {checkingPhoto ? <Spinner size={18} /> : <ImagePlus size={20} />}
+                  </span>
+                  Subir foto
+                  <span className="sr-only"> del dispositivo</span>
+                </button>
+              </div>
+
               <button
                 type="button"
                 onClick={captureImage}
@@ -362,8 +439,17 @@ export default function MissionCamera() {
               >
                 <span className={cn('size-12 rounded-pill', canShoot ? 'bg-primary' : 'bg-surface-muted')} />
               </button>
-              {!cameraActive && <p className="text-xs text-ink-muted">Activa la cámara para hacer la foto.</p>}
             </div>
+
+            <p className="mt-1.5 text-center text-xs text-ink-muted">
+              {!cameraActive && 'Activa la cámara para hacer la foto o '}
+              {cameraActive ? 'También puedes subir' : 'sube'} una hecha aquí en los últimos {MAX_PHOTO_AGE_DAYS} días.
+            </p>
+            {photoError && (
+              <Notice tone="error" role="alert" className="mt-2">
+                {photoError}
+              </Notice>
+            )}
           </div>
         ) : (
           /* Formulario de Reseña tras tomar la foto */
@@ -371,6 +457,13 @@ export default function MissionCamera() {
             {uploadError && (
               <Notice tone="error" role="alert">
                 {uploadError}
+              </Notice>
+            )}
+            {uploadedPhoto && (
+              <Notice tone="success">
+                Foto verificada: hecha el{' '}
+                {uploadedPhoto.takenAt.toLocaleString('es-ES', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}{' '}
+                a {uploadedPhoto.distance.toLocaleString('es-ES')} m del punto de la misión.
               </Notice>
             )}
             <Field label="Añade una reseña para el Muro Guanche">
