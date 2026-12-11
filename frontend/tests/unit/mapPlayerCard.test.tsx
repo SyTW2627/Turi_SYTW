@@ -27,11 +27,11 @@ const profile = {
   unlockedBadges: [],
 } as unknown as IUserProfile;
 
-const renderCard = () => {
+const renderCard = (userId: string | null = 'u1') => {
   // Saldo global de monedas (lo cargan el login, la Tienda y las misiones)
   const store = configureStore({
     reducer: { auth: authReducer },
-    preloadedState: { auth: { isAuthenticated: true, userId: 'u1', role: 'tourist', coins: 850 } },
+    preloadedState: { auth: { isAuthenticated: true, userId, role: 'tourist', coins: 850 } },
   });
   render(
     <Provider store={store}>
@@ -45,6 +45,7 @@ const renderCard = () => {
 describe('MapPlayerCard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
   });
 
   it('muestra nivel, rango, experiencia y monedas, y enlaza al perfil', async () => {
@@ -72,5 +73,30 @@ describe('MapPlayerCard', () => {
 
     expect(await screen.findByRole('link', { name: 'CanariaMid' })).toBeInTheDocument();
     expect(fetchUserProfile).toHaveBeenCalledTimes(2);
+  });
+
+  it('sin usuario en el store usa el de localStorage; sin rango ni siguiente nivel usa valores por defecto', async () => {
+    localStorage.setItem('userId', 'u-local');
+    vi.mocked(fetchUserProfile).mockResolvedValue({
+      ...profile,
+      avatarUrl: 'https://res.cloudinary.com/demo/avatar.png',
+      rankName: undefined,
+      nextLevelXp: 0,
+    } as unknown as IUserProfile);
+    renderCard(null);
+
+    await screen.findByRole('link', { name: 'CanariaMid' });
+    expect(fetchUserProfile).toHaveBeenCalledWith('u-local');
+    expect(screen.getByText('Explorador', { exact: false })).toBeInTheDocument();
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuemax', '1');
+    expect(document.querySelector('img')).toHaveAttribute('src', 'https://res.cloudinary.com/demo/avatar.png');
+  });
+
+  it('sin usuario autenticado muestra el error sin llamar a la API', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    renderCard(null);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se ha podido cargar tu perfil.');
+    expect(fetchUserProfile).not.toHaveBeenCalled();
   });
 });
