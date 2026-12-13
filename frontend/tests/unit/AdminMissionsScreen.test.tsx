@@ -7,6 +7,7 @@ import axios from 'axios';
 import missionsReducer, { type IMission } from '../../src/store/slices/missionsSlice';
 import { AdminMissionsScreen } from '../../src/pages/Admin/AdminMissionsScreen';
 import type { ModalProps } from '../../src/components/ui/modal';
+import '@testing-library/jest-dom/vitest';
 
 vi.mock('axios');
 
@@ -64,6 +65,7 @@ const renderAdminScreen = (initialMissions: IMission[] = [existingMission]) => {
         <Routes>
           <Route path="/" element={<AdminMissionsScreen />} />
           <Route path="/misiones" element={<p>Lista de misiones</p>} />
+          <Route path="/admin" element={<div>Resumen de administración</div>} />
         </Routes>
       </MemoryRouter>
     </Provider>
@@ -294,10 +296,10 @@ describe('AdminMissionsScreen (Unit)', () => {
     expect(axios.delete).not.toHaveBeenCalled();
   });
 
-  it('"Volver a Misiones" lleva a la lista', async () => {
+  it('"Volver al Resumen" lleva al panel principal', async () => {
     renderAdminScreen();
-    fireEvent.click(screen.getByRole('button', { name: 'Volver a Misiones' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Volver al Resumen' }));
 
-    expect(await screen.findByText('Lista de misiones')).toBeInTheDocument();
+    expect(await screen.findByText('Resumen de administración')).toBeInTheDocument();
   });
 });

@@ -80,7 +80,7 @@ describe('MainLayout', () => {
 
     const { unmount: unmountAdmin } = renderMain('/mapa', createRoleStore('admin'));
     const [adminHeader] = screen.getAllByRole('navigation', { name: 'Principal' });
-    expect(within(adminHeader).getByRole('link', { name: 'Panel' })).toHaveAttribute('href', '/comercio');
+    expect(within(adminHeader).getByRole('link', { name: 'Panel' })).toHaveAttribute('href', '/admin');
     unmountAdmin();
 
     renderMain('/mapa', createRoleStore('tourist'));

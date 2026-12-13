@@ -178,8 +178,8 @@ export const AdminMissionsScreen = () => {
   return (
     <PageContainer width="lg" className="grid grid-cols-1 gap-6">
       <div>
-        <Button variant="ghost" size="sm" icon={<ArrowLeft size={18} />} onClick={() => navigate('/misiones')} className="-ml-3 mb-2">
-          Volver a Misiones
+        <Button variant="ghost" size="sm" icon={<ArrowLeft size={18} />} onClick={() => navigate('/admin')} className="-ml-3 mb-2">
+          Volver al Resumen
         </Button>
         <PageHeader
           title="Panel de Administración"

@@ -1,6 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Camera, ChevronRight, Flame, Gift, LayoutDashboard, Lock, LogOut, MapPin, Pencil, QrCode, Save, Store, Trophy } from 'lucide-react';
+import {
+  BarChart3,
+  Camera,
+  ChevronRight,
+  Flame,
+  Gift,
+  LayoutDashboard,
+  Lock,
+  LogOut,
+  MapPin,
+  Pencil,
+  QrCode,
+  Save,
+  Shield,
+  Store,
+  Trophy,
+  Users,
+} from 'lucide-react';
 import type { IUserProfile } from '../../types/user';
 import { fetchUserProfile } from '../../services/userService';
 import { useDispatch, useSelector } from 'react-redux';
@@ -32,12 +49,22 @@ const BUSINESS_LINKS = [
   { to: '/comercio/recompensas', icon: Gift, title: 'Mis Recompensas', text: 'Crea y administra tus ofertas activas' },
 ];
 
+/** Accesos de la cuenta de administración. */
+const ADMIN_LINKS = [
+  { to: '/admin', icon: BarChart3, title: 'Panel de Control', text: 'Estadísticas globales, gráficos y actividad' },
+  { to: '/admin/missions', icon: MapPin, title: 'Gestión de Misiones', text: 'Crea, edita y posiciona retos en el mapa' },
+  { to: '/admin/usuarios', icon: Users, title: 'Gestión de Usuarios', text: 'Administra cuentas, roles y comercios vinculados' },
+  { to: '/admin/empresas', icon: Store, title: 'Gestión de Empresas', text: 'Alta, edición y control de comercios adheridos' },
+];
+
 export const ProfileScreen = () => {
   const navigate = useNavigate();
   const dispatch = useDispatch();
 
   const { userId, role } = useSelector((state: RootState) => state.auth);
   const isBusiness = role === 'business';
+  const isAdmin = role === 'admin';
+  const isTourist = !isBusiness && !isAdmin;
 
   const [profile, setProfile] = useState<IUserProfile | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -54,7 +81,7 @@ export const ProfileScreen = () => {
   const [passwordForm, setPasswordForm] = useState({
     currentPassword: '',
     newPassword: '',
-    confirmPassword: ''
+    confirmPassword: '',
   });
   const [passwordMismatch, setPasswordMismatch] = useState(false);
   const confirmPasswordRef = useRef<HTMLInputElement>(null);
@@ -73,7 +100,7 @@ export const ProfileScreen = () => {
         setEditForm({ username: data.username, email: data.email || '' });
         const userCoins = data.coins;
 
-        if (!isBusiness && typeof userCoins === 'number') {
+        if (isTourist && typeof userCoins === 'number') {
           dispatch(updateCoins(userCoins));
         }
       } catch (err) {
@@ -84,7 +111,7 @@ export const ProfileScreen = () => {
     };
 
     loadProfile();
-  }, [userId, isBusiness, dispatch, attempt]);
+  }, [userId, isTourist, dispatch, attempt]);
 
   const handleLogout = async () => {
     try {
@@ -120,9 +147,9 @@ export const ProfileScreen = () => {
       if (avatarPreview) {
         payload.avatarUrl = avatarPreview;
       }
-    
+
       const { data } = await axios.put('/api/users/me', payload);
-    
+
       setProfile({
         ...profile,
         username: data.username ?? editForm.username,
@@ -172,7 +199,8 @@ export const ProfileScreen = () => {
 
   const badges = (profile.unlockedBadges || []) as IBadgeItem[];
   const nameLabel = isBusiness ? 'Nombre del comercio' : 'Nombre de usuario';
-  const visitedCount = profile.visitedMunicipalities.length;
+  const visitedMunicipalities = profile.visitedMunicipalities || [];
+  const visitedCount = visitedMunicipalities.length;
 
   return (
     <PageContainer className="grid grid-cols-1 gap-6">
@@ -200,7 +228,7 @@ export const ProfileScreen = () => {
               src={
                 avatarPreview ||
                 profile.avatarUrl ||
-                `https://api.dicebear.com/7.x/${isBusiness ? 'initials' : 'avataaars'}/svg?seed=${profile.username}`
+                `https://api.dicebear.com/7.x/${isTourist ? 'avataaars' : 'initials'}/svg?seed=${profile.username}`
               }
               alt={isBusiness ? 'Logo del comercio' : 'Avatar del usuario'}
               className={cn(
@@ -265,7 +293,14 @@ export const ProfileScreen = () => {
             <div className="min-w-0 flex-1 pr-10">
               <h1 className="truncate text-2xl font-extrabold tracking-tight font-stretch-expanded">{profile.username}</h1>
               <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-                {isBusiness ? (
+                {isAdmin ? (
+                  <>
+                    <Badge tone="primary">
+                      <Shield size={12} /> Administrador
+                    </Badge>
+                    <span className="truncate text-sm text-ink-muted">{profile.email || 'Cuenta de administración'}</span>
+                  </>
+                ) : isBusiness ? (
                   <>
                     <Badge tone="info">
                       <Store size={12} /> Comercio
@@ -285,13 +320,38 @@ export const ProfileScreen = () => {
           )}
         </div>
 
-        {!isBusiness && !isEditing && (
+        {isTourist && !isEditing && (
           <XpProgress xp={profile.xp} nextLevelXp={profile.nextLevelXp || 2000} level={profile.level} className="mt-5" />
         )}
       </section>
 
       {/* Cuerpo diferenciado por rol */}
-      {isBusiness ? (
+      {isAdmin ? (
+        <section aria-labelledby="gestion-admin" className={cn(cardClass(), 'overflow-hidden')}>
+          <h2 id="gestion-admin" className="px-5 pt-5 pb-2 text-lg font-bold sm:px-6">
+            Administración de la Plataforma
+          </h2>
+          <ul className="divide-y divide-line">
+            {ADMIN_LINKS.map(({ to, icon: Icon, title, text }) => (
+              <li key={to}>
+                <Link
+                  to={to}
+                  className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-surface-muted focus-visible:-outline-offset-3 sm:px-6"
+                >
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-control bg-primary-soft text-primary-soft-ink">
+                    <Icon size={20} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold">{title}</span>
+                    <span className="block text-sm text-ink-muted">{text}</span>
+                  </span>
+                  <ChevronRight size={20} className="shrink-0 text-ink-muted" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : isBusiness ? (
         <section aria-labelledby="gestion-comercio" className={cn(cardClass(), 'overflow-hidden')}>
           <h2 id="gestion-comercio" className="px-5 pt-5 pb-2 text-lg font-bold sm:px-6">Gestión del Comercio</h2>
           <ul className="divide-y divide-line">
@@ -335,7 +395,7 @@ export const ProfileScreen = () => {
 
           {/* Conquista Insular */}
           <ConquestSection
-            visited={profile.visitedMunicipalities}
+            visited={visitedMunicipalities}
             summary={`Has explorado ${visitedCount} de ${TENERIFE_MUNICIPALITIES.length} municipios.`}
             showMunicipalities
           />
