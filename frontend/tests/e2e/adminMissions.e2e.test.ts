@@ -23,7 +23,7 @@ describe('E2E: CRUD de Misiones y Control de Acceso', () => {
   });
 
   it('debe permitir al admin iniciar sesión, crear una misión y eliminarla', async () => {
-    // 1. Login como admin
+    // 1. Login como admin (redirige directamente a /admin)
     await driver.get(`${BASE_URL}/login`);
 
     const emailInput = await driver.wait(until.elementLocated(By.css('input[type="email"]')), 5000);
@@ -34,15 +34,10 @@ describe('E2E: CRUD de Misiones y Control de Acceso', () => {
     await passInput.sendKeys('123456');
     await loginBtn.click();
 
-    await driver.wait(async () => !(await driver.getCurrentUrl()).includes('/login'), 5000);
+    await driver.wait(until.urlContains('/admin'), 5000);
 
-    // 2. Ir a /misiones y entrar al panel de admin
-    await driver.get(`${BASE_URL}/misiones`);
-    const manageBtn = await driver.wait(
-      until.elementLocated(By.xpath("//button[contains(text(), 'Gestionar Misiones')]")),
-      5000
-    );
-    await manageBtn.click();
+    // 2. Ir a la sección de gestión de misiones dentro del panel admin
+    await driver.get(`${BASE_URL}/admin/missions`);
     await driver.wait(until.urlContains('/admin/missions'), 5000);
 
     // 3. Crear misión de prueba (esperando a que el formulario se monte)

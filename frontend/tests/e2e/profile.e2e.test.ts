@@ -60,15 +60,31 @@ describe('E2E: Perfil de Usuario, Roles y Cierre de Sesión', () => {
     }, 5000);
   }, 30000);
 
-  it('debe mostrar la vista de Gestión del Comercio en /perfil para una cuenta business', async () => {
+  it('debe mostrar la vista de Gestión del Comercio en /comercio/perfil para una cuenta business', async () => {
     await loginAs(driver, 'biz1@turi.com', '123456');
-    await driver.get(`${BASE_URL}/perfil`);
+    await driver.get(`${BASE_URL}/comercio/perfil`);
 
     const businessHeading = await driver.wait(
       until.elementLocated(By.xpath("//h2[contains(text(), 'Gestión del Comercio')]")),
       5000
     );
     expect(await businessHeading.isDisplayed()).toBe(true);
+
+    const conquestSections = await driver.findElements(
+      By.xpath("//h2[contains(text(), 'Conquista Insular')]")
+    );
+    expect(conquestSections.length).toBe(0);
+  }, 30000);
+
+  it('debe mostrar la vista de Administración en /admin/perfil para una cuenta admin', async () => {
+    await loginAs(driver, 'admin@turi.com', '123456');
+    await driver.get(`${BASE_URL}/admin/perfil`);
+
+    const adminHeading = await driver.wait(
+      until.elementLocated(By.xpath("//h2[contains(text(), 'Administración de la Plataforma')]")),
+      5000
+    );
+    expect(await adminHeading.isDisplayed()).toBe(true);
 
     const conquestSections = await driver.findElements(
       By.xpath("//h2[contains(text(), 'Conquista Insular')]")
