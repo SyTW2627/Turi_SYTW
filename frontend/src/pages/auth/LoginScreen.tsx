@@ -31,7 +31,9 @@ export default function LoginScreen() {
 
       dispatch(updateCoins(user.coins || 0));
 
-      if (user.role === 'business') {
+      if (user.role === 'admin') {
+        navigate('/admin', { replace: true });
+      } else if (user.role === 'business') {
         navigate('/comercio', { replace: true });
       } else {
         navigate('/comunidad', { replace: true });

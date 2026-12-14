@@ -25,6 +25,7 @@ const renderWithRoutes = (ui: React.ReactElement) => {
       <MemoryRouter>
         <Routes>
           <Route path="/" element={ui} />
+          <Route path="/admin" element={<p>Panel de administración</p>} />
           <Route path="/comercio" element={<p>Panel de comercio</p>} />
           <Route path="/comunidad" element={<p>Comunidad</p>} />
           <Route path="/login" element={<p>Pantalla de login</p>} />
@@ -54,6 +55,15 @@ describe('LoginScreen', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Error al iniciar sesión');
     expect(screen.getByRole('button', { name: 'Entrar' })).toBeEnabled();
+  });
+
+  it('un administrador entra al panel de administración', async () => {
+    vi.mocked(axios.post).mockResolvedValue({ data: { user: { id: 'a1', role: 'admin', coins: 0 } } });
+    const store = renderWithRoutes(<LoginScreen />);
+    submitLogin();
+
+    expect(await screen.findByText('Panel de administración')).toBeInTheDocument();
+    expect(store.getState().auth).toMatchObject({ isAuthenticated: true, userId: 'a1', role: 'admin', coins: 0 });
   });
 
   it('un comercio entra al panel de comercio con sus monedas', async () => {

@@ -20,17 +20,21 @@ const BASE_NAV_ITEMS: NavItem[] = [
 export default function MainLayout() {
   useScrollToTopOnNavigate();
   const role = useSelector((state: RootState) => state.auth.role);
-  const canManage = role === 'admin' || role === 'business';
 
-  const navItems: NavItem[] = canManage
-    ? [...BASE_NAV_ITEMS, { to: '/comercio', label: 'Panel', icon: LayoutDashboard }]
-    : BASE_NAV_ITEMS;
+  const panelItem: NavItem | null =
+    role === 'admin'
+      ? { to: '/admin', label: 'Panel', icon: LayoutDashboard }
+      : role === 'business'
+        ? { to: '/comercio', label: 'Panel', icon: LayoutDashboard }
+        : null;
+
+  const navItems: NavItem[] = panelItem ? [...BASE_NAV_ITEMS, panelItem] : BASE_NAV_ITEMS;
 
   return (
     <div className="min-h-dvh bg-bg">
       <SkipLink />
       <header className="sticky top-0 z-30 border-b border-line bg-surface">
-        <div className="mx-auto flex h-(--header-h) max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
+        <div className="mx-auto flex h-(--header-h) max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
           <Link to="/comunidad" className="rounded-control">
             <Brand />
           </Link>

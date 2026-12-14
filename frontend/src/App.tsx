@@ -18,6 +18,10 @@ import { LeaderboardScreen } from './pages/Ranking/LeaderboardScreen';
 import { useSelector } from 'react-redux';
 import { store, type RootState } from './store';
 import { logoutSuccess } from './store/slices/authSlice';
+import { AdminLayout } from './components/adminLayout';
+import { AdminDashboardScreen } from './pages/Admin/AdminDashboardScreen';
+import { AdminUsersScreen } from './pages/Admin/AdminUsersScreen';
+import { AdminBusinessesScreen } from './pages/Admin/AdminBusinessesScreen';
 
 import axios from 'axios';
 import { WelcomeScreen } from './pages/Welcome/WelcomeScreen';
@@ -37,8 +41,21 @@ axios.interceptors.response.use(
 );
 
 const PrivateRoute = () => {
-  const isAuthenticated = useSelector((state: RootState) => state.auth.isAuthenticated);
-  return isAuthenticated ? <Outlet /> : <Navigate to="/login" replace />;
+  const { isAuthenticated, role } = useSelector((state: RootState) => state.auth);
+
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (role === 'admin') {
+    return <Navigate to="/admin" replace />;
+  }
+
+  if (role === 'business') {
+    return <Navigate to="/comercio" replace />;
+  }
+
+  return <Outlet />;
 };
 
 const BusinessRoute = () => {
@@ -48,8 +65,8 @@ const BusinessRoute = () => {
     return <Navigate to="/login" replace />;
   }
 
-  if (role !== 'business' && role !== 'admin') {
-    return <Navigate to="/comunidad" replace />;
+  if (role !== 'business') {
+    return <Navigate to={role === 'admin' ? '/admin' : '/comunidad'} replace />;
   }
 
   return <Outlet />;
@@ -90,8 +107,12 @@ function App() {
 
         {/* Rutas exclusivas de Administración */}
         <Route element={<AdminRoute />}>
-          <Route element={<MainLayout />}>
+          <Route element={<AdminLayout />}>
+            <Route path="/admin" element={<AdminDashboardScreen />} />
             <Route path="/admin/missions" element={<AdminMissionsScreen />} />
+            <Route path="/admin/usuarios" element={<AdminUsersScreen />} />
+            <Route path="/admin/empresas" element={<AdminBusinessesScreen />} />
+            <Route path="/admin/perfil" element={<ProfileScreen />} />
           </Route>
         </Route>
 

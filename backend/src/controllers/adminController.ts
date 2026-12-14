@@ -190,7 +190,7 @@ export const getBusinessStats = async (req: AuthRequest, res: Response): Promise
     // Vista específica de un comercio
     if (scope.businessId) {
       const [business, rewards] = await Promise.all([
-        Business.findById(scope.businessId).select('name municipality address totalScannedCoupons'),
+        Business.findById(scope.businessId).select('name cif municipality address totalScannedCoupons'),
         Reward.find({ businessId: scope.businessId }).select('_id isActive stock')
       ]);
 
@@ -248,7 +248,7 @@ export const getAllBusinesses = async (req: AuthRequest, res: Response): Promise
 
     const filter = scope.businessId ? { _id: scope.businessId } : {};
     const businesses = await Business.find(filter)
-      .select('_id name municipality address')
+      .select('_id name cif municipality address totalScannedCoupons')
       .sort({ name: 1 });
 
     res.status(200).json({ success: true, data: businesses });
